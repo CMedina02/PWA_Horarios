@@ -93,13 +93,33 @@ function App() {
       <button className="sidebar-toggle icon-button" aria-label={nav?'Contraer menú':'Expandir menú'} aria-controls="main-navigation" aria-expanded={nav} onClick={()=>setNav(!nav)}>
         <Icon path={nav?'M15 5l-7 7 7 7':'M9 5l7 7-7 7'}/>
       </button>
-      <div className="brand" role="group" aria-label="Estroktor Studio, diseñador de reportes">
-        <span className="brand-emblem"><img src="/icons/estroktor-logo.png" alt="" width="1902" height="827"/></span>
-        <div><strong>Estroktor Studio</strong><small>Diseñador de reportes</small></div>
+      <div className="sidebar-content">
+        <div className="brand" role="group" aria-label="Estroktor Studio, diseñador de reportes">
+          <span className="brand-emblem"><img src="/icons/estroktor-logo.png" alt="" width="1902" height="827"/></span>
+          <div><strong>Estroktor Studio</strong><small>Diseñador de reportes</small></div>
+        </div>
+        <div className="nav-items">
+          <button className="sidebar-import" onClick={()=>go('home')} aria-label="Ir a importar archivos">
+            <Icon path="M12 15V3 M8 7l4-4 4 4 M4 15v5h16v-5"/><span>Importar archivos</span>
+          </button>
+          {([
+            {label:'General',items:['home']},
+            {label:'Reportes y análisis',items:['editor','charts','templates']},
+            {label:'Herramientas',items:['settings']},
+          ] as {label:string;items:Page[]}[]).map(group=><div className="nav-group" key={group.label}>
+            <p className="nav-group-label">{group.label}</p>
+            {group.items.map(item=><button key={item} aria-current={page===item?'page':undefined} onClick={()=>go(item)}>
+              <Icon path={navPaths[item]}/><span>{pages[item]}</span>
+            </button>)}
+          </div>)}
+        </div>
+        {reports.length>0 && <button className="sidebar-report" onClick={()=>go('editor')}>
+          <span>Reporte activo</span>
+          <strong>{reports.length===1 ? reports[0].name : reports.length+' reportes seleccionados'}</strong>
+          <small>{reports.reduce((total,report)=>total+report.rows.length,0).toLocaleString('es-MX')} registros</small>
+        </button>}
+        <div className="sidebar-foot"><span aria-hidden="true"></span> Almacenamiento local</div>
       </div>
-      <div className="nav-items">{(Object.keys(pages) as Page[]).map(item=><button key={item} aria-current={page===item?'page':undefined} onClick={()=>go(item)}>
-        <Icon path={navPaths[item]}/><span>{pages[item]}</span></button>)}</div>
-      <div className="sidebar-foot"><span aria-hidden="true"></span> Almacenamiento local</div>
     </nav>
     {nav && <button className="nav-scrim" aria-label="Cerrar menú" onClick={()=>setNav(false)}/>}
     <div className="shell">
