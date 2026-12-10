@@ -108,7 +108,7 @@ function App() {
         {needRefresh && <div className="alert split"><span>Hay una actualización disponible. Guarda los cambios de la vista antes de actualizar.</span><div className="actions"><button onClick={()=>void updateServiceWorker(true)}>Actualizar</button><button onClick={()=>setNeedRefresh(false)}>Más tarde</button></div></div>}
         {notice && <div className={'alert split'+(notice.error?' error':' success')} role={notice.error?'alert':'status'}><span>{notice.message}</span><button className="quiet" aria-label="Cerrar aviso" onClick={()=>setNotice(undefined)}>×</button></div>}
         {loading ? <p role="status">Cargando almacenamiento local…</p> : problem ? <Empty title={problem}><button onClick={()=>setVersion(value=>value+1)}>Reintentar</button></Empty> : <>
-        {controls && <details className="data-picker surface"><summary>{reports.length ? (reports.length===1 ? reports[0].name : reports.length+' reportes seleccionados') : 'Seleccionar reportes locales'}</summary>
+        {controls && <details className="data-picker"><summary>{reports.length ? 'Cambiar reportes' : 'Seleccionar reportes locales'}</summary>
           <div className="data-options">{state.reports.length ? state.reports.map(report=><label className="check" key={report.id}><input type="checkbox" checked={ids.includes(report.id)} onChange={e=>{
             const next=e.target.checked?[...ids,report.id]:ids.filter(id=>id!==report.id)
             setIds(next)

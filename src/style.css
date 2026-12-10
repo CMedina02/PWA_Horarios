@@ -163,6 +163,13 @@ main { padding:24px clamp(14px,2vw,28px); gap:12px; }
 .workspace.has-inspector { grid-template-columns:minmax(0,1fr) minmax(245px,280px); }
 .editor-heading { border:0; padding:0; background:transparent; }
 .editor-heading .report-title h2 { font-size:21px; letter-spacing:-.025em; }
+.report-heading-row { display:flex; align-items:center; justify-content:space-between; gap:16px 24px; flex-wrap:wrap; }
+.report-heading-row .report-title { flex:1 1 280px; }
+.report-heading-row .report-title p { margin-top:3px; font-size:13px; }
+.report-heading-row .editor-toolbar { flex:0 1 auto; }
+.data-picker { width:fit-content; max-width:100%; padding:0; color:var(--muted); font-size:13px; }
+.data-picker summary { font-weight:500; cursor:pointer; }
+.data-picker[open] { width:100%; padding:12px 14px; border:1px solid var(--line); border-radius:9px; background:var(--paper); }
 .editor-toolbar { align-items:end; justify-content:flex-end; }
 .editor-toolbar > .field { flex:1 1 170px; max-width:240px; }
 .editor-toolbar .field > span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
@@ -196,6 +203,10 @@ button.sort:hover { background:#dbe3ed; }
   .inspector { grid-row:1; }
 }
 @media(max-width:760px) {
+  .report-heading-row { align-items:stretch; gap:12px; }
+  .report-heading-row .report-title,.report-heading-row .editor-toolbar { flex:1 1 100%; }
+  .report-heading-row .editor-toolbar { justify-content:flex-start; }
+  .report-heading-row .editor-toolbar > .field { flex:1 1 100%; max-width:none; }
   .attendance-summary { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .attendance-visuals { grid-template-columns:1fr; }
 }

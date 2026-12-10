@@ -139,21 +139,25 @@ export function Editor({reports,view,update,configure,notify}:Props) {
         {missing.map(id=><Field key={id} label={view.columns.find(column=>column.id===id)?.label ?? id}><ColumnSelect columns={data.columns} value="" empty="Elegir columna equivalente" set={value=>value && update(remap(view,id,value))}/></Field>)}
       </Panel>}
       <section className="surface stack editor-heading">
-        <div className="split"><div className="report-title">{view.logo && <img src={view.logo} alt="Logotipo de la empresa"/>}<div><h2>{view.title || (reports.length===1?reports[0].name:'Reportes consolidados')}</h2><p>{view.company || (reports.length===1 ? reports[0].sheet : reports.length+' reportes')} · {data.rows.length.toLocaleString('es-MX')} registros</p></div></div>
-        </div>
-        <div className="editor-toolbar">
-          <Field label="Buscar"><input type="search" value={search} placeholder="Buscar en el reporte" onChange={event=>setSearch(event.target.value)}/></Field>
-          <div className="actions">
-            <button aria-expanded={tools==='columns'} onClick={()=>setTools(tools==='columns'?null:'columns')}>Columnas ({visible.length}/{styles.length})</button>
-            <button aria-expanded={tools==='filters'} onClick={()=>setTools(tools==='filters'?null:'filters')}>
-              Filtrar{view.filters.length ? ' ('+view.filters.length+')' : ''}
-            </button>
-            <button className="primary" aria-expanded={tools==='export'} onClick={()=>setTools(tools==='export'?null:'export')}>Exportar</button>
+        <div className="report-heading-row">
+          <div className="report-title">{view.logo && <img src={view.logo} alt="Logotipo de la empresa"/>}
+            <div><h2>{view.title || (reports.length===1?reports[0].name.replace(/\.(xlsx|csv)$/i,''):'Reportes consolidados')}</h2>
+              <p>{reports.length===1 ? 'Archivo: '+reports[0].name+' · '+reports[0].sheet : reports.length+' reportes seleccionados'} · {data.rows.length.toLocaleString('es-MX')} registros</p></div>
+          </div>
+          <div className="editor-toolbar">
+            <Field label="Buscar"><input type="search" value={search} placeholder="Buscar en el reporte" onChange={event=>setSearch(event.target.value)}/></Field>
+            <div className="actions">
+              <button aria-expanded={tools==='filters'} onClick={()=>setTools(tools==='filters'?null:'filters')}>
+                Filtrar{view.filters.length ? ' ('+view.filters.length+')' : ''}
+              </button>
+              <button aria-expanded={tools==='columns'} onClick={()=>setTools(tools==='columns'?null:'columns')}>Columnas ({visible.length}/{styles.length})</button>
+              <button className="primary" aria-expanded={tools==='export'} onClick={()=>setTools(tools==='export'?null:'export')}>Exportar reporte</button>
+            </div>
           </div>
         </div>
         {tools==='filters' && <div className="control-group"><Filters filters={view.filters} columns={styles} set={filters=>set({filters})}/></div>}
         {tools==='export' && <div className="control-group"><ExportOptions initialView={{...view,title:view.title || (reports.length===1?reports[0].name:'Reportes consolidados'),accent:'#f2f5f8'}} {...{filename,setFilename,exportFile,exporting}}/></div>}
-        <p role="status">{filtered.length.toLocaleString('es-MX')} visibles de {data.rows.length.toLocaleString('es-MX')} registros{selectedCount ? ' · '+selectedCount+' seleccionados' : ''}</p>
+        {selectedCount>0 && <p role="status">{selectedCount} registros seleccionados</p>}
       </section>
       {attendance && <section className="attendance-summary" aria-label="Resumen de fichajes filtrados">
         <div><span>Colaboradores</span><strong>{employees}</strong><small>Con identificador o nombre</small></div>
