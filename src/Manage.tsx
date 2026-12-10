@@ -95,10 +95,10 @@ export function SettingsPage({state,templates,refresh,notify,install,offline,res
         <button disabled={busy} className="danger" onClick={()=>{if(confirm('¿Eliminar todos los reportes, plantillas, gráficas y preferencias locales?')) void run(()=>replaceState(),'Datos locales eliminados.',reset)}}>Limpiar datos locales</button>
       </div>
     </section>
-    <section className="surface stack"><h2>Instalación de Report Studio</h2>
+    <section className="surface stack"><h2>Instalación de Estroktor Studio</h2>
       <p>Abre la versión de producción por HTTPS o localhost. Usa el menú de Chrome o Edge para instalar la aplicación.</p>
       <p>{offline?'Los recursos de la aplicación ya están disponibles sin conexión.':'El navegador preparará los recursos sin conexión tras la primera carga de producción.'}</p>
-      {install && <button className="primary self-start" onClick={install}>Instalar Report Studio</button>}
+      {install && <button className="primary self-start" onClick={install}>Instalar Estroktor Studio</button>}
     </section>
   </div>
 }
