@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { calculate, display } from './data'
+import { compatibleFormulaColumns, validFormulaSources } from './formulaColumns'
 import { operations, type Column, type ColumnStyle, type Formula, type RecordRow, type View } from './model'
 import { ColumnSelect, errorMessage, Field, FileButton, Panel, readLogo } from './ui'
 
@@ -32,6 +33,10 @@ export function EditorOptions({view,set,columns,available,sample}:EditorOptionsP
       setError('Indica un nombre y completa las columnas de origen requeridas.')
       return
     }
+    if (!validFormulaSources(formula,formulaSources)) {
+      setError('Una o más columnas no son compatibles con esta operación. Selecciona otras columnas de origen.')
+      return
+    }
     const id = formula.id || '@calc-'+crypto.randomUUID()
     const item = {...formula,id,label:formula.label.trim()}
     const style:ColumnStyle = {id,label:item.label,kind:item.kind,visible:true,width:165,pinned:false}
@@ -54,31 +59,33 @@ export function EditorOptions({view,set,columns,available,sample}:EditorOptionsP
         </label>)}</fieldset>
       </>}
     </Panel>
-    <Panel title="Columnas calculadas">
+    <Panel title="Crear columna">
       {view.formulas.map(item=><div className="split control-group" key={item.id}><span>{item.label}</span><div className="actions">
         <button onClick={()=>{setFormula(item);setError('')}}>Editar</button>
         <button onClick={()=>{if(confirm('¿Eliminar esta columna calculada de la vista?')) set({formulas:view.formulas.filter(formula=>formula.id!==item.id),columns:view.columns.filter(column=>column.id!==item.id),filters:view.filters.filter(filter=>filter.column!==item.id),rules:view.rules.filter(rule=>rule.column!==item.id)})}}>Quitar</button>
       </div></div>)}
-      <Field label="Nombre"><input value={formula.label} onChange={e=>setFormula({...formula,label:e.target.value})}/></Field>
-      <Field label="Operación"><select value={formula.op} onChange={e=>{
+      <Field label="Nombre de la columna"><input value={formula.label} onChange={e=>setFormula({...formula,label:e.target.value})}/></Field>
+      <Field label="Qué quieres hacer"><select value={formula.op} onChange={e=>{
         const op=e.target.value
         const kind = ['duration','difference'].includes(op) ? 'duration' : ['add','subtract','multiply','divide','part'].includes(op) ? 'number' : 'text'
-        const single = ['part','condition','empty'].includes(op)
-        setFormula({...formula,op,kind,inputs:single ? formula.inputs.slice(0,1) : op === 'difference' ? formula.inputs.slice(0,2) : formula.inputs,parameter:op==='concat'?' ':op==='part'?'año':''})
+        setError('')
+        setFormula({...formula,op,kind,inputs:[],parameter:op==='concat'?' ':op==='part'?'año':''})
       }}>{Object.entries(operations).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></Field>
+      {compatibleFormulaColumns(formula,formulaSources,formula.inputs.length).length===0 &&
+        <p>No hay columnas compatibles con esta operación en el reporte.</p>}
       {formula.inputs.map((input,index)=><div className="actions" key={index}>
-        <Field label={'Origen '+(index+1)}><ColumnSelect columns={formulaSources} value={input} empty="Seleccionar" set={value=>setFormula({...formula,inputs:formula.inputs.map((item,i)=>i===index ? value : item)})}/></Field>
+        <Field label={'Columna de origen '+(index+1)}><ColumnSelect columns={compatibleFormulaColumns(formula,formulaSources,index)} value={input} empty="Seleccionar" set={value=>{setError('');setFormula({...formula,inputs:formula.inputs.map((item,i)=>i===index ? value : item)})}}/></Field>
         <button aria-label={'Quitar origen '+(index+1)} onClick={()=>setFormula({...formula,inputs:formula.inputs.filter((_,i)=>i!==index)})}>×</button>
       </div>)}
-      <button disabled={unary && formula.inputs.length>=1 || formula.op==='difference' && formula.inputs.length>=2} onClick={()=>setFormula({...formula,inputs:[...formula.inputs,'']})}>Añadir origen</button>
+      <button disabled={unary && formula.inputs.length>=1 || formula.op==='difference' && formula.inputs.length>=2 || compatibleFormulaColumns(formula,formulaSources,formula.inputs.length).length===0} onClick={()=>setFormula({...formula,inputs:[...formula.inputs,'']})}>Agregar columna de origen</button>
       {['concat','condition'].includes(formula.op) && <Field label={formula.op === 'concat' ? 'Separador' : 'Valor esperado'}><input value={formula.parameter} onChange={e=>setFormula({...formula,parameter:e.target.value})}/></Field>}
       {formula.op === 'part' && <Field label="Parte de la fecha"><select value={formula.parameter} onChange={e=>setFormula({...formula,parameter:e.target.value})}><option>año</option><option>mes</option><option>día</option></select></Field>}
-      <Field label="Formato del resultado"><select value={formula.kind} onChange={e=>setFormula({...formula,kind:e.target.value as Column['kind']})}>
+      <Field label="Tipo de resultado"><select value={formula.kind} onChange={e=>setFormula({...formula,kind:e.target.value as Column['kind']})}>
         {Object.entries(kinds).map(([value,label])=><option key={value} value={value}>{label}</option>)}
       </select></Field>
       {sample && !!formula.inputs.length && <p>Vista previa · {display(calculate(formula,sample.values),formula.kind,view)}</p>}
       {error && <p className="alert error">{error}</p>}
-      <button onClick={saveFormula}>{formula.id ? 'Actualizar cálculo' : 'Añadir cálculo'}</button>
+      <button onClick={saveFormula}>{formula.id ? 'Actualizar columna' : 'Crear columna'}</button>
     </Panel>
     <Panel title="Diseño y formato">
       {(['title','company','empty'] as const).map((key,index)=><Field key={key} label={['Título','Empresa','Valores vacíos'][index]}><input value={view[key]} onChange={e=>set({[key]:e.target.value})}/></Field>)}

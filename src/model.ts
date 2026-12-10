@@ -43,7 +43,7 @@ export const defaultChart: ChartConfig = {
   metric: '', aggregate: 'count', color: '#224b92', legend: true, labels: false, sort: 'category', filters: [],
 }
 export const operations: Record<string, string> = {
-  concat: 'Concatenar', add: 'Sumar', subtract: 'Restar', multiply: 'Multiplicar', divide: 'Dividir',
+  concat: 'Unir textos', add: 'Sumar', subtract: 'Restar', multiply: 'Multiplicar', divide: 'Dividir',
   difference: 'Diferencia entre fechas u horas', duration: 'Sumar duraciones', part: 'Extraer parte de una fecha',
   condition: 'Comparar con un valor', empty: 'Identificar valor vacío',
 }
