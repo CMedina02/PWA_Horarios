@@ -22,7 +22,7 @@ Abre la dirección que indica Vite, normalmente `http://localhost:4173`. El serv
 
 ## Uso
 
-1. En **Inicio**, selecciona o arrastra archivos. Para un archivo de una hoja con encabezados reconocibles, revisa la muestra y pulsa **Importar**. Usa **Cambiar opciones** para ajustar la hoja, los encabezados o la codificación.
+1. En **Importar Excel / CSV**, selecciona o arrastra archivos. Para un archivo de una hoja con encabezados reconocibles, revisa la muestra y pulsa **Importar**. Usa **Cambiar opciones** para ajustar la hoja, los encabezados o la codificación.
 2. Abre un reporte o usa **Asistencia diaria** o **Concentrado semanal** desde Inicio. En el editor, busca, filtra o exporta. Abre **Personalizar reporte** para cambiar la vista, las columnas, los cálculos o el estilo. Revisa las coincidencias por empleado y fecha antes de elegir cuáles incluir.
 3. En **Gráficas y estadísticas**, consulta el resumen y las gráficas guardadas. Usa **Crear gráfica** o **Editar gráfica** para ajustar la agrupación y la métrica. Puedes descargar la gráfica como PNG.
 4. Guarda la vista como plantilla o aplica una de las seis configuraciones iniciales. Puedes intercambiar configuraciones mediante JSON.

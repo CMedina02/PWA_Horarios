@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import { Home } from './Home'
+import { ImportPage } from './ImportPage'
 import { Editor } from './Editor'
 import { Charts } from './Charts'
 import { SettingsPage, Templates } from './Manage'
@@ -11,11 +12,12 @@ import { builtinTemplates } from './templates'
 import { errorMessage, Empty } from './ui'
 import './style.css'
 
-const pages = {home:'Inicio',editor:'Editor de reportes',charts:'Gráficas y estadísticas',templates:'Plantillas',settings:'Configuración'}
+const pages = {home:'Inicio',import:'Importar Excel / CSV',editor:'Editor de reportes',charts:'Gráficas y estadísticas',templates:'Plantillas',settings:'Configuración'}
 type Page=keyof typeof pages
 type InstallEvent=Event & {prompt:()=>Promise<void>;userChoice:Promise<{outcome:string}>}
 const navPaths:Record<Page,string> = {
   home:'M3 10l9-7 9 7v10H3z M9 20v-7h6v7',
+  import:'M5 3h9l5 5v13H5z M14 3v5h5',
   editor:'M4 4h16v16H4z M4 9h16 M9 9v11 M14 9v11 M4 15h16',
   charts:'M4 3v17h17 M8 16v-4 M13 16V7 M18 16V4',
   templates:'M5 4h11v13H5z M8 20h12V7 M8 8h5 M8 11h5',
@@ -98,7 +100,7 @@ function App() {
           <div><strong className="brand-name">ESTROKTOR <span>STUDIO</span></strong><small>Diseñador de reportes</small></div>
         </div>
         <div className="nav-items">
-          <button className="sidebar-import" onClick={()=>go('home')} aria-label="Ir a importar archivos" title={!nav?'Importar Excel / CSV':undefined}>
+          <button className="sidebar-import" onClick={()=>go('import')} aria-current={page==='import'?'page':undefined} aria-label="Ir a importar archivos" title={!nav?'Importar Excel / CSV':undefined}>
             <Icon path="M5 3h9l5 5v13H5z M14 3v5h5 M9 12l5 5 M14 12l-5 5"/><span>Importar Excel / CSV</span>
           </button>
           {([
@@ -145,8 +147,9 @@ function App() {
               const template=templates.find(item=>item.id===state.settings.template)
               setView(template?withTemplate(template):base())
             }
-          }}/>{report.name} · {report.sheet}</label>) : <button onClick={()=>go('home')}>Ir a importar</button>}</div></details>}
-        {page==='home' && <Home {...{reports:state.reports,templates,open,refresh,notify}}/>}
+          }}/>{report.name} · {report.sheet}</label>) : <button onClick={()=>go('import')}>Ir a importar</button>}</div></details>}
+        {page==='home' && <Home {...{reports:state.reports,templates,open,refresh,notify}} importFiles={()=>go('import')}/>}
+        {page==='import' && <ImportPage {...{reports:state.reports,open,refresh,notify}} done={()=>go('home')}/>}
         {page==='editor' && <Editor {...{reports,view,update:setView,configure,notify}}/>}
         {page==='charts' && <Charts {...{reports,view,configs:state.charts,refresh,notify}}/>}
         {page==='templates' && <Templates {...{state,templates,view,apply,refresh,notify}}/>}
