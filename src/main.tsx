@@ -96,7 +96,7 @@ function App() {
       <div className="sidebar-content">
         <div className="brand" role="group" aria-label="Estroktor Studio, diseñador de reportes">
           <span className="brand-emblem"><img src="/icons/estroktor-logo.png" alt="" width="1902" height="827"/></span>
-          <div><strong>Estroktor Studio</strong><small>Diseñador de reportes</small></div>
+          <div><strong className="brand-name">ESTROKTOR <span>STUDIO</span></strong><small>Diseñador de reportes</small></div>
         </div>
         <div className="nav-items">
           <button className="sidebar-import" onClick={()=>go('home')} aria-label="Ir a importar archivos">
