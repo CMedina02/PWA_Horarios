@@ -172,6 +172,10 @@ main { padding:24px clamp(14px,2vw,28px); gap:12px; }
 .report-heading-row .report-title { flex:1 1 280px; }
 .report-heading-row .report-title p { margin-top:3px; font-size:13px; }
 .report-heading-row .editor-toolbar { flex:0 1 auto; }
+.view-switch { display:flex; flex-wrap:wrap; gap:4px; width:fit-content; max-width:100%; padding:4px; background:#edf1f6; border:1px solid #dce3ed; border-radius:9px; }
+.view-switch button { min-height:34px; border:1px solid transparent; background:transparent; color:#53647b; padding:6px 14px; }
+.view-switch button[aria-pressed="true"] { background:#fff; color:#203b61; border-color:#d7e1ed; box-shadow:0 1px 3px #1a30401a; }
+.view-switch button:enabled:hover { background:#fff; }
 .data-picker { width:fit-content; max-width:100%; padding:0; color:var(--muted); font-size:13px; }
 .data-picker summary { font-weight:500; cursor:pointer; }
 .data-picker[open] { width:100%; padding:12px 14px; border:1px solid var(--line); border-radius:9px; background:var(--paper); }

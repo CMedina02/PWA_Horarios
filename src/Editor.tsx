@@ -148,6 +148,10 @@ export function Editor({reports,view,update,configure,notify}:Props) {
         {tools==='export' && <div className="control-group"><ExportOptions initialView={{...view,title:view.title || (reports.length===1?reports[0].name:'Reportes consolidados'),accent:'#f2f5f8'}} {...{filename,setFilename,exportFile,exporting}}/></div>}
         {selectedCount>0 && <p role="status">{selectedCount} registros seleccionados</p>}
       </section>
+      <div className="view-switch" role="group" aria-label="Vista del reporte">
+        <button aria-pressed={view.mode==='table'} onClick={()=>set({mode:'table'})}>Tabla</button>
+        <button aria-pressed={view.mode==='matrix'} onClick={()=>set({mode:'matrix'})}>Concentrado</button>
+      </div>
       {configure && <Panel title="Resumen de registros filtrados">
         <div className="form-grid">
           <Field label="Agregación"><select value={summaryOperation} onChange={e=>setSummaryOperation(e.target.value)}>
