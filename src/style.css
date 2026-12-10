@@ -325,3 +325,37 @@ button.primary:enabled:hover,.drop .button:hover { background:#ad401e; }
 .settings-help details:last-child { border-bottom:0; padding-bottom:0; }
 @media (max-width:760px) { .settings-grid { grid-template-columns:1fr; } .settings-card { padding:18px; } .settings-heading { margin-bottom:18px; } }
 @media (max-width:380px) { .settings-stats { grid-template-columns:1fr; } }
+/* Distribución de configuración */
+.settings-heading { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; margin-bottom:18px; }
+.settings-heading h2 { font-size:1.35rem; margin:0 0 4px; }
+.settings-tabs { display:flex; gap:4px; overflow-x:auto; border-bottom:1px solid var(--line); margin-bottom:18px; }
+.settings-tabs button { flex:0 0 auto; padding:11px 14px; border:0; border-radius:0; background:transparent; color:#596b80; box-shadow:none; border-bottom:2px solid transparent; }
+.settings-tabs button[aria-current="page"] { color:#14263d; border-bottom-color:#e85b20; font-weight:700; }
+.settings-grid { grid-template-areas:'export storage' 'help app'; gap:16px; }
+.settings-export { grid-area:export; } .settings-storage { grid-area:storage; } .settings-app { grid-area:app; } .settings-quick-help { grid-area:help; } .settings-help-panel { grid-area:help-panel; }
+.settings-section-export { grid-template-areas:'export export'; } .settings-section-storage { grid-template-areas:'storage app'; } .settings-section-help { grid-template-areas:'help-panel help-panel'; }
+.settings-card[hidden] { display:none; }
+.settings-card { gap:14px; padding:18px; border-radius:9px; }
+.settings-card-heading { gap:9px; }
+.settings-card-heading h3 { font-size:1rem; }
+.settings-icon { flex-basis:24px; height:24px; background:transparent; border-radius:4px; font-size:1.15rem; }
+.settings-stats { display:flex; flex-wrap:wrap; gap:8px; }
+.settings-stats > div { display:flex; gap:5px; align-items:center; padding:5px 9px; border-radius:6px; }
+.settings-stats strong { margin:0; font-size:.8rem; }
+.settings-status > div { justify-content:flex-start; border:0; padding:6px 0; }
+.settings-status span { width:110px; }
+.settings-status strong { font-size:.8rem; }
+.settings-logo { padding:14px; border:1px dashed #c9d3e0; border-radius:7px; background:#f8fafc; }
+.settings-help-heading { display:flex; justify-content:space-between; gap:16px; flex-wrap:wrap; align-items:center; }
+.settings-help-heading input { width:min(100%,260px); }
+.settings-help details { padding:16px 0; }
+.settings-help details:first-child { padding-top:12px; }
+.settings-help p { margin:8px 0 0 18px; }
+@media (max-width:760px) {
+  .settings-heading { flex-wrap:wrap; }
+  .settings-grid,.settings-section-storage { grid-template-columns:minmax(0,1fr); grid-template-areas:'export' 'storage' 'app' 'help'; }
+  .settings-section-export { grid-template-areas:'export'; }
+  .settings-section-storage { grid-template-areas:'storage' 'app'; }
+  .settings-section-help { grid-template-areas:'help-panel'; }
+  .settings-tabs button { padding:10px; }
+}
