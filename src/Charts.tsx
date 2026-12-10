@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, Cell as Slice, LabelList, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { aggregate, blank, dataset, employee, filterRows, formatMinutes, groups, iso, minutes } from './data'
+import { aggregate, blank, dataset, employee, filterRows, formatMinutes, groups, iso } from './data'
+import { attendanceChartData, punchStates, reportedDelaysByDepartment, reportedHoursByDate } from './chartSummary'
 import { chartPng } from './exporter'
 import { aggregates, defaultChart, hik, type ChartConfig, type Column, type Filter, type Report, type View } from './model'
 import { remove, saveChart } from './storage'
@@ -91,31 +92,19 @@ export function Charts({reports,view,configs,refresh,notify}:Props) {
   if(!reports.length) return <Empty title="Selecciona un reporte para ver sus estadísticas"/>
   const activeConfig=configs.find(item=>item.id===config.id)
   const dateValues=date ? base.map(row=>iso(row.values[date.id])).filter(Boolean).sort() : []
-  const distribution=field(hik.department) ? [...groups(base,row=>blank(row.values[hik.department])?'Sin departamento':String(row.values[hik.department]))].map(([name,items])=>({name,value:items.length})).sort((a,b)=>b.value-a.value) : []
-  const attendanceStatus=['Completo','Incompleto','Sin fichaje']
   const attendanceColors=['#43ad7e','#e9a744','#a1acbb']
-  const statusData=attendanceStatus.map((name,index)=>({name,value:attendanceRows.filter(row=>row.values[hik.status]===name).length,color:attendanceColors[index]}))
-  const dateGroups=date ? groups(attendanceRows.filter(row=>iso(row.values[date.id])),row=>iso(row.values[date.id])) : new Map<string,typeof attendanceRows>()
-  const daily=[...dateGroups].sort(([a],[b])=>a.localeCompare(b)).map(([day,items])=>({
-    day, ...Object.fromEntries(attendanceStatus.map(status=>[status,items.filter(row=>row.values[hik.status]===status).length])),
-  }))
-  const delayRows=base.filter(row=>minutes(row.values[hik.late])!==null)
+  const statusData=punchStates.map((name,index)=>({name,value:attendanceRows.filter(row=>row.values[hik.status]===name).length,color:attendanceColors[index]}))
+  const {daily,departments:attendanceDepartments}=attendanceChartData(attendanceRows,date)
+  const worked=field(hik.worked)
+  const hoursByDate=reportedHoursByDate(base,date,worked?.kind==='duration' ? worked : undefined)
   const delayByDepartment=field(hik.department) && field(hik.late) ?
-    [...groups(delayRows,row=>blank(row.values[hik.department])?'Sin departamento':String(row.values[hik.department]))]
-      .map(([name,items])=>({name,value:items.filter(row=>(minutes(row.values[hik.late]) ?? 0)>0).length}))
-      .sort((a,b)=>b.value-a.value) : []
-  const weekdayNames=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo']
-  const weekday=weekdayNames.map((name,index)=>{
-    const rows=attendanceRows.filter(row=>date && iso(row.values[date.id]) && (new Date(iso(row.values[date.id])+'T00:00:00Z').getUTCDay()+6)%7===index)
-    return {name, Incompleto:rows.filter(row=>row.values[hik.status]==='Incompleto').length,
-      'Sin fichaje':rows.filter(row=>row.values[hik.status]==='Sin fichaje').length}
-  })
+    reportedDelaysByDepartment(base) : []
   return <div className={'workspace'+(editing?' has-inspector':'')}>
     <div className="stack editor-main statistics">
       <section className="statistics-heading">
         <div><h2>Gráficas y estadísticas</h2>
           <p>{dateValues.length ? dateValues[0]+' a '+dateValues.at(-1) : 'Sin periodo identificado'} · {reports.length===1 ? reports[0].name : reports.length+' reportes'}</p></div>
-        {!editing && <button className="primary" onClick={()=>edit({...initial,title:'Nueva gráfica'})}>Crear gráfica</button>}
+        {!editing && <button className="primary" onClick={()=>edit({...initial,id:'',title:'Nueva gráfica'})}>Crear gráfica personalizada</button>}
       </section>
       <section className="surface statistics-filters" aria-label="Filtros de estadísticas">
           {date && <><Field label="Desde"><input type="date" value={global.from} onChange={e=>setGlobal({...global,from:e.target.value})}/></Field>
@@ -126,11 +115,11 @@ export function Charts({reports,view,configs,refresh,notify}:Props) {
       <div className="statistics-metrics">{stats.map(([label,value])=><div key={label}><span>{label}</span><strong>{value}</strong><small>{label==='Horas reportadas' || label==='Retrasos reportados' ? 'Duración reportada' : 'Periodo seleccionado'}</small></div>)}</div>
       {eligibleReports.length>0 && eligibleReports.length<reports.length && <p className="alert">Las gráficas de fichajes incluyen los reportes con columnas de entrada y salida.</p>}
       <div className="statistics-grid">
-        {daily.length>0 && <section className="surface dashboard-chart"><h3>Fichajes por día</h3><p>Registros según sus fichajes</p>
+        {daily.length>=2 && <section className="surface dashboard-chart"><h3>Fichajes por fecha</h3><p>Registros según sus fichajes</p>
           <div className="dashboard-plot" role="img" aria-label="Fichajes completos, incompletos y sin fichaje por fecha">
             <ResponsiveContainer width="100%" height="100%"><LineChart data={daily} margin={{top:8,right:14,left:-15,bottom:0}}>
               <CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey="day" tickFormatter={value=>String(value).slice(5)}/><YAxis allowDecimals={false}/><Tooltip/><Legend/>
-              {attendanceStatus.map((status,index)=><Line key={status} type="linear" dataKey={status} stroke={attendanceColors[index]} strokeWidth={2} dot={daily.length===1} isAnimationActive={false}/>)}
+              {punchStates.map((status,index)=><Line key={status} type="linear" dataKey={status} stroke={attendanceColors[index]} strokeWidth={2} dot={false} isAnimationActive={false}/>)}
             </LineChart></ResponsiveContainer>
           </div>
         </section>}
@@ -140,28 +129,36 @@ export function Charts({reports,view,configs,refresh,notify}:Props) {
               {statusData.map(item=><Slice key={item.name} fill={item.color}/>)}</Pie><Tooltip/><Legend/></PieChart></ResponsiveContainer>
           </div>
         </section>}
-        {!!delayByDepartment.length && <section className="surface dashboard-chart"><h3>Retrasos reportados por departamento</h3><p>Registros con duración de retraso mayor a cero</p>
+        {hoursByDate.length>=2 && <section className="surface dashboard-chart"><h3>Horas reportadas por fecha</h3><p>Suma de horas trabajadas reportadas</p>
+          <div className="dashboard-plot" role="img" aria-label="Horas trabajadas reportadas por fecha">
+            <ResponsiveContainer width="100%" height="100%"><BarChart data={hoursByDate} margin={{top:8,right:14,left:5,bottom:0}}>
+              <CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey="day" tickFormatter={value=>String(value).slice(5)}/>
+              <YAxis tickFormatter={value=>formatMinutes(Number(value))}/><Tooltip formatter={value=>typeof value==='number' ? formatMinutes(value)+' h' : 'Sin datos'}/>
+              <Bar dataKey="value" name="Horas reportadas" fill="#ee8a4a" isAnimationActive={false}/>
+            </BarChart></ResponsiveContainer>
+          </div>
+        </section>}
+        {attendanceDepartments.length>=2 && <section className="surface dashboard-chart"><h3>Fichajes por departamento</h3><p>Registros según sus fichajes</p>
+          <div className="dashboard-plot" role="img" aria-label="Fichajes completos, incompletos y sin fichaje por departamento">
+            <ResponsiveContainer width="100%" height="100%"><BarChart data={attendanceDepartments} layout="vertical" margin={{top:5,right:16,left:10,bottom:5}}>
+              <CartesianGrid strokeDasharray="3 3" horizontal={false}/><XAxis type="number" allowDecimals={false}/><YAxis type="category" dataKey="name" width={110}/><Tooltip/><Legend/>
+              {punchStates.map((status,index)=><Bar key={status} dataKey={status} stackId="fichajes" fill={attendanceColors[index]} isAnimationActive={false}/>)}
+            </BarChart></ResponsiveContainer>
+          </div>
+        </section>}
+        {delayByDepartment.length>=2 && delayByDepartment.some(item=>item.value>0) && <section className="surface dashboard-chart"><h3>Retrasos reportados por departamento</h3><p>Registros con duración de retraso mayor a cero</p>
           <div className="dashboard-plot" role="img" aria-label="Cantidad de retrasos reportados por departamento">
             <ResponsiveContainer width="100%" height="100%"><BarChart data={delayByDepartment} layout="vertical" margin={{top:5,right:22,left:10,bottom:5}}>
               <CartesianGrid strokeDasharray="3 3" horizontal={false}/><XAxis type="number" allowDecimals={false}/><YAxis type="category" dataKey="name" width={110}/><Tooltip/><Bar dataKey="value" name="Registros" fill="#ee8a4a" isAnimationActive={false}/>
             </BarChart></ResponsiveContainer>
           </div>
         </section>}
-        {!!daily.length && <section className="surface dashboard-chart"><h3>Fichajes por día de la semana</h3><p>Registros incompletos y sin fichaje</p>
-          <div className="dashboard-plot" role="img" aria-label="Fichajes incompletos y sin fichaje por día de la semana">
-            <ResponsiveContainer width="100%" height="100%"><BarChart data={weekday} margin={{top:8,right:12,left:-15,bottom:0}}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey="name" tickFormatter={value=>String(value).slice(0,3)}/><YAxis allowDecimals={false}/><Tooltip/><Legend/>
-              <Bar dataKey="Incompleto" fill="#e9a744" isAnimationActive={false}/><Bar dataKey="Sin fichaje" fill="#a1acbb" isAnimationActive={false}/>
-            </BarChart></ResponsiveContainer>
-          </div>
-        </section>}
-        {!!distribution.length && !delayByDepartment.length && <section className="surface dashboard-chart"><h3>Registros por departamento</h3>
-          <div className="distribution">{distribution.map(item=><div key={item.name}><span>{item.name}</span><progress max={base.length} value={item.value}/><strong>{item.value}</strong></div>)}</div>
-        </section>}
       </div>
       {!base.length && <Empty title="No hay registros para los filtros seleccionados"/>}
       <section className="surface stack saved-charts">
-        <div className="split"><div><h2>Gráficas personalizadas</h2><p>Configuraciones guardadas para tus reportes</p></div></div>
+        <div className="split"><div><h2>Gráficas personalizadas</h2><p>Crea y guarda gráficas para tus reportes</p></div>
+          {!editing && <button onClick={()=>edit({...initial,id:'',title:'Nueva gráfica'})}>Crear gráfica</button>}
+        </div>
         {!!choices.length && !editing && <Field label="Gráfica"><select value={config.id} onChange={e=>{const chart=choices.find(item=>item.id===e.target.value);if(chart)setConfig(chart)}}>
           {choices.map(item=><option key={item.id} value={item.id}>{item.title}</option>)}</select></Field>}
         {hasChart && <div className="split"><h3>{config.title || 'Gráfica sin título'}</h3><div className="actions">
