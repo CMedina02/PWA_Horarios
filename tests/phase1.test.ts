@@ -169,4 +169,15 @@ describe('Plantillas, respaldos y exportación',()=>{
     expect(sheet.getCell('A3').fill).toMatchObject({fgColor:{argb:'FFFFF0CD'}})
     expect(sheet.getCell('C3').type).toBe(ExcelJS.ValueType.String)
   })
+  it('exporta un encabezado claro legible y destaca el estado de fichaje',async()=>{
+    const output={columns:[columnStyle({id:hik.status,label:'Fichaje',kind:'text'})],
+      rows:[{cells:['Completo']}]}
+    const buffer=await buildXlsx(output,{...defaultView,accent:'#f2f5f8'})
+    const book=new ExcelJS.Workbook()
+    await book.xlsx.load(buffer)
+    const sheet=book.getWorksheet('Reporte')!
+    expect(sheet.getCell('A1').font.color?.argb).toBe('FF253449')
+    expect(sheet.getCell('A1').fill).toMatchObject({fgColor:{argb:'FFF2F5F8'}})
+    expect(sheet.getCell('A2').fill).toMatchObject({fgColor:{argb:'FFD9F2E5'}})
+  })
 })

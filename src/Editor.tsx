@@ -90,20 +90,20 @@ export function Editor({reports,view,update,configure,notify}:Props) {
       return {id,name:groupName(items),cells:dates.map(date=>daily.get(date) ?? [])}
     })
   }
-  function matrixValue(items: RecordRow[]) {
+  function matrixValue(items: RecordRow[], formatting = view) {
     if (!items.length) return 'Sin datos'
     if (view.metric==='punches') {
-      return items.map(item=>display(item.values[hik.inTime],'time',view)+' / '+display(item.values[hik.outTime],'time',view)).join(' | ')
+      return items.map(item=>display(item.values[hik.inTime],'time',formatting)+' / '+display(item.values[hik.outTime],'time',formatting)).join(' | ')
     }
     const kind = data.columns.find(column=>column.id===view.metric)?.kind ?? 'text'
-    return items.map(item=>display(item.values[view.metric],kind,view)).join(' | ')
+    return items.map(item=>display(item.values[view.metric],kind,formatting)).join(' | ')
   }
-  function output():Output {
-    const rows = view.scope === 'all' ? data.rows.filter(row=>!exclusions[row.id]) : view.scope === 'selected' ?
+  function output(exportView:View):Output {
+    const rows = exportView.scope === 'all' ? data.rows.filter(row=>!exclusions[row.id]) : exportView.scope === 'selected' ?
       data.rows.filter(row=>selected[row.id] && !exclusions[row.id]) : sorted
     if (view.mode==='matrix') return {
-      columns:[columnStyle({id:'person',label:'Empleado',kind:'text'}),...dates.map(date=>columnStyle({id:date,label:display(date,'date',view),kind:'text'}))],
-      rows:matrix(rows).map(item=>({cells:[[item.id,item.name].filter(Boolean).join(' · '),...item.cells.map(cells=>cells.length > 1 ? 'Conflicto: '+matrixValue(cells) : matrixValue(cells))]})),
+      columns:[columnStyle({id:'person',label:'Empleado',kind:'text'}),...dates.map(date=>columnStyle({id:date,label:display(date,'date',exportView),kind:'text'}))],
+      rows:matrix(rows).map(item=>({cells:[[item.id,item.name].filter(Boolean).join(' · '),...item.cells.map(cells=>cells.length > 1 ? 'Conflicto: '+matrixValue(cells,exportView) : matrixValue(cells,exportView))]})),
     }
     const project = (row:RecordRow)=>({cells:visible.map(column=>row.values[column.id] ?? null),colors:visible.map(column=>background(row,column))})
     if (view.mode!=='table') return {
@@ -112,9 +112,9 @@ export function Editor({reports,view,update,configure,notify}:Props) {
     }
     return {columns:visible,rows:rows.map(project)}
   }
-  async function exportFile(format:'csv'|'xlsx') {
+  async function exportFile(format:'csv'|'xlsx',exportView:View) {
     setExporting(true)
-    try {await exportReport(format,output(),view,filename);notify('Exportación preparada.')}
+    try {await exportReport(format,output(exportView),exportView,filename);notify('Exportación preparada.')}
     catch(error){notify(errorMessage(error),true)}
     finally{setExporting(false)}
   }
@@ -152,7 +152,7 @@ export function Editor({reports,view,update,configure,notify}:Props) {
           </div>
         </div>
         {tools==='filters' && <div className="control-group"><Filters filters={view.filters} columns={styles} set={filters=>set({filters})}/></div>}
-        {tools==='export' && <div className="control-group"><ExportOptions {...{view,set,filename,setFilename,exportFile,exporting}}/></div>}
+        {tools==='export' && <div className="control-group"><ExportOptions initialView={{...view,title:view.title || (reports.length===1?reports[0].name:'Reportes consolidados'),accent:'#f2f5f8'}} {...{filename,setFilename,exportFile,exporting}}/></div>}
         <p role="status">{filtered.length.toLocaleString('es-MX')} visibles de {data.rows.length.toLocaleString('es-MX')} registros{selectedCount ? ' · '+selectedCount+' seleccionados' : ''}</p>
       </section>
       {attendance && <section className="attendance-summary" aria-label="Resumen de fichajes filtrados">

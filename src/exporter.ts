@@ -1,6 +1,6 @@
 import Papa from 'papaparse'
 import { comparable, display } from './data'
-import type { Cell, ColumnStyle, View } from './model'
+import { hik, type Cell, type ColumnStyle, type View } from './model'
 
 export type Output = {columns:ColumnStyle[]; rows:{cells:Cell[];colors?:(string|undefined)[]}[]}
 export function download(content:BlobPart, name:string, type:string) {
@@ -22,6 +22,11 @@ export function csvOutput(output:Output, view:View) {
   ],{delimiter:view.delimiter,escapeFormulae:/^[\s\uFEFF]*[=+\-@]|^[\t\r\n]/})
 }
 const argb = (color:string) => 'FF'+color.slice(1).toUpperCase()
+function headerText(color:string) {
+  const channels = [1,3,5].map(index=>parseInt(color.slice(index,index+2),16)/255)
+  const luminance = channels.map(value=>value<=0.04045 ? value/12.92 : ((value+0.055)/1.055)**2.4)
+  return luminance[0]*0.2126+luminance[1]*0.7152+luminance[2]*0.0722 > 0.179 ? 'FF253449' : 'FFFFFFFF'
+}
 export async function buildXlsx(output:Output, view:View) {
   const {default:ExcelJS} = await import('exceljs')
   const book = new ExcelJS.Workbook()
@@ -40,7 +45,7 @@ export async function buildXlsx(output:Output, view:View) {
   sheet.views = [{state:'frozen',ySplit:header.number}]
   for (const [index,column] of output.columns.entries()) sheet.getColumn(index+1).width = Math.max(10,column.width/8)
   header.eachCell(cell=>{
-    cell.font = {name:view.font,bold:true,color:{argb:'FFFFFFFF'},size:view.size}
+    cell.font = {name:view.font,bold:true,color:{argb:headerText(view.accent)},size:view.size}
     cell.fill = {type:'pattern',pattern:'solid',fgColor:{argb:argb(view.accent)}}
   })
   output.rows.forEach((row,index)=>{
@@ -68,7 +73,9 @@ export async function buildXlsx(output:Output, view:View) {
       }
       cell.font = {name:view.font,size:view.size}
       cell.alignment = {horizontal:view.align}
-      const fill = row.colors?.[col] ?? (view.stripes && index % 2 ? '#f4f6fa' : undefined)
+      const statusColor:Record<string,string> = {'Completo':'#d9f2e5','Incompleto':'#ffefce','Sin fichaje':'#f4e6eb'}
+      const fill = row.colors?.[col] ?? (column.id===hik.status ? statusColor[String(value)] : undefined) ??
+        (view.stripes && index % 2 ? '#f9fbfd' : undefined)
       if (fill) cell.fill = {type:'pattern',pattern:'solid',fgColor:{argb:argb(fill)}}
       if (view.borders) cell.border = {bottom:{style:'thin',color:{argb:'FFDCE3ED'}}}
     })

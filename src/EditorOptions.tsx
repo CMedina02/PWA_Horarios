@@ -96,23 +96,6 @@ export function EditorOptions({view,set,columns,available,sample}:EditorOptionsP
       {error && <p className="alert error">{error}</p>}
       <button onClick={saveFormula}>{formula.id ? 'Actualizar columna' : 'Crear columna'}</button>
     </Panel>
-    <Panel title="Diseño y formato">
-      {(['title','company','empty'] as const).map((key,index)=><Field key={key} label={['Título','Empresa','Valores vacíos'][index]}><input value={view[key]} onChange={e=>set({[key]:e.target.value})}/></Field>)}
-      <div className="actions"><FileButton accept="image/png,image/jpeg" onFiles={async ([file])=>{
-        try {set({logo:await readLogo(file)});setError('')} catch(error){setError(errorMessage(error))}
-      }}>Cargar logotipo</FileButton>{view.logo && <button onClick={()=>set({logo:''})}>Quitar</button>}</div>
-      {error && <p className="alert error">{error}</p>}
-      <Field label="Color del encabezado"><input type="color" value={view.accent} onChange={e=>set({accent:e.target.value})}/></Field>
-      <Field label="Tipografía"><select value={view.font} onChange={e=>set({font:e.target.value})}>{['Arial','Calibri','Georgia','Verdana'].map(font=><option key={font}>{font}</option>)}</select></Field>
-      <Field label="Tamaño"><input type="range" min={10} max={24} value={view.size} onChange={e=>set({size:+e.target.value})}/></Field>
-      <Field label="Alineación"><select value={view.align} onChange={e=>set({align:e.target.value as View['align']})}><option value="left">Izquierda</option><option value="center">Centro</option><option value="right">Derecha</option></select></Field>
-      <label className="check"><input type="checkbox" checked={view.stripes} onChange={e=>set({stripes:e.target.checked})}/> Alternar filas</label>
-      <label className="check"><input type="checkbox" checked={view.borders} onChange={e=>set({borders:e.target.checked})}/> Mostrar bordes</label>
-      <Field label="Fecha"><select value={view.date} onChange={e=>set({date:e.target.value})}><option value="dmy">DD/MM/AAAA</option><option value="iso">AAAA-MM-DD</option></select></Field>
-      <Field label="Hora"><select value={view.time} onChange={e=>set({time:e.target.value})}><option value="24">24 horas</option><option value="12">12 horas</option></select></Field>
-      <Field label="Duraciones"><select value={view.duration} onChange={e=>set({duration:e.target.value})}><option value="clock">Horas y minutos</option><option value="minutes">Minutos</option></select></Field>
-      <Field label={'Decimales · '+view.decimals}><input type="range" min={0} max={8} value={view.decimals} onChange={e=>set({decimals:+e.target.value})}/></Field>
-    </Panel>
     <Panel title="Reglas condicionales">
       {view.rules.map((rule,index)=>{
         const update=(part:Partial<typeof rule>)=>set({rules:view.rules.map((item,i)=>i===index ? {...item,...part} : item)})
@@ -131,15 +114,35 @@ export function EditorOptions({view,set,columns,available,sample}:EditorOptionsP
   </div>
 }
 
-export function ExportOptions({view,set,filename,setFilename,exportFile,exporting}: {
-  view:View;set:(part:Partial<View>)=>void;filename:string;setFilename:(value:string)=>void;
-  exportFile:(format:'csv'|'xlsx')=>void;exporting:boolean;
+export function ExportOptions({initialView,filename,setFilename,exportFile,exporting}: {
+  initialView:View;filename:string;setFilename:(value:string)=>void;
+  exportFile:(format:'csv'|'xlsx',view:View)=>void;exporting:boolean;
 }) {
+  const [view,setView] = useState(initialView)
+  const [error,setError] = useState('')
+  const set = (part:Partial<View>) => setView(current=>({...current,...part}))
   return <div className="stack">
       <Field label="Nombre del archivo"><input value={filename} onChange={e=>setFilename(e.target.value)}/></Field>
       <Field label="Registros"><select value={view.scope} onChange={e=>set({scope:e.target.value as View['scope']})}><option value="all">Todos</option><option value="filtered">Filtrados</option><option value="selected">Seleccionados</option></select></Field>
       <Field label="Separador CSV"><select value={view.delimiter} onChange={e=>set({delimiter:e.target.value})}><option value=",">Coma</option><option value=";">Punto y coma</option><option value={'\t'}>Tabulador</option></select></Field>
+    <Panel title="Apariencia de exportación">
+      {(['title','company','empty'] as const).map((key,index)=><Field key={key} label={['Título','Empresa','Valores vacíos'][index]}><input value={view[key]} onChange={e=>set({[key]:e.target.value})}/></Field>)}
+      <div className="actions"><FileButton accept="image/png,image/jpeg" onFiles={async ([file])=>{
+        try {set({logo:await readLogo(file)});setError('')} catch(error){setError(errorMessage(error))}
+      }}>Cargar logotipo</FileButton>{view.logo && <button onClick={()=>set({logo:''})}>Quitar</button>}</div>
+      {error && <p className="alert error">{error}</p>}
+      <Field label="Color del encabezado"><input type="color" value={view.accent} onChange={e=>set({accent:e.target.value})}/></Field>
+      <Field label="Tipografía"><select value={view.font} onChange={e=>set({font:e.target.value})}>{['Arial','Calibri','Georgia','Verdana'].map(font=><option key={font}>{font}</option>)}</select></Field>
+      <Field label="Tamaño"><input type="range" min={10} max={24} value={view.size} onChange={e=>set({size:+e.target.value})}/></Field>
+      <Field label="Alineación"><select value={view.align} onChange={e=>set({align:e.target.value as View['align']})}><option value="left">Izquierda</option><option value="center">Centro</option><option value="right">Derecha</option></select></Field>
+      <label className="check"><input type="checkbox" checked={view.stripes} onChange={e=>set({stripes:e.target.checked})}/> Alternar filas</label>
+      <label className="check"><input type="checkbox" checked={view.borders} onChange={e=>set({borders:e.target.checked})}/> Mostrar bordes</label>
+      <Field label="Fecha"><select value={view.date} onChange={e=>set({date:e.target.value})}><option value="dmy">DD/MM/AAAA</option><option value="iso">AAAA-MM-DD</option></select></Field>
+      <Field label="Hora"><select value={view.time} onChange={e=>set({time:e.target.value})}><option value="24">24 horas</option><option value="12">12 horas</option></select></Field>
+      <Field label="Duraciones"><select value={view.duration} onChange={e=>set({duration:e.target.value})}><option value="clock">Horas y minutos</option><option value="minutes">Minutos</option></select></Field>
+      <Field label={'Decimales · '+view.decimals}><input type="range" min={0} max={8} value={view.decimals} onChange={e=>set({decimals:+e.target.value})}/></Field>
+    </Panel>
       <p>CSV guarda una tabla de texto. El diseño, tipografías, bordes e imágenes se conservan en XLSX.</p>
-      <div className="actions"><button className="primary" disabled={exporting} onClick={()=>exportFile('xlsx')}>Descargar XLSX</button><button disabled={exporting} onClick={()=>exportFile('csv')}>Descargar CSV</button></div>
+      <div className="actions"><button className="primary" disabled={exporting} onClick={()=>exportFile('xlsx',view)}>Descargar XLSX</button><button disabled={exporting} onClick={()=>exportFile('csv',view)}>Descargar CSV</button></div>
   </div>
 }
