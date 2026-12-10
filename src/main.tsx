@@ -5,14 +5,13 @@ import { Home } from './Home'
 import { ImportPage } from './ImportPage'
 import { Editor } from './Editor'
 import { Charts } from './Charts'
-import { SettingsPage, Templates } from './Manage'
+import { SettingsPage } from './Manage'
 import { defaultSettings, defaultView, type View } from './model'
-import { loadState, saveTemplate, type State } from './storage'
-import { builtinTemplates } from './templates'
+import { loadState, type State } from './storage'
 import { errorMessage, Empty } from './ui'
 import './style.css'
 
-const pages = {home:'Inicio',import:'Importar Excel / CSV',editor:'Editor de reportes',charts:'Gráficas y estadísticas',templates:'Plantillas',settings:'Configuración'}
+const pages = {home:'Inicio',import:'Importar Excel / CSV',editor:'Editor de reportes',charts:'Gráficas y estadísticas',settings:'Configuración'}
 type Page=keyof typeof pages
 type InstallEvent=Event & {prompt:()=>Promise<void>;userChoice:Promise<{outcome:string}>}
 const navPaths:Record<Page,string> = {
@@ -20,7 +19,6 @@ const navPaths:Record<Page,string> = {
   import:'M5 3h9l5 5v13H5z M14 3v5h5',
   editor:'M4 4h16v16H4z M4 9h16 M9 9v11 M14 9v11 M4 15h16',
   charts:'M4 3v17h17 M8 16v-4 M13 16V7 M18 16V4',
-  templates:'M5 4h11v13H5z M8 20h12V7 M8 8h5 M8 11h5',
   settings:'M4 6h16 M4 12h16 M4 18h16 M8 4v4 M15 10v4 M10 16v4',
 }
 function Icon({path}:{path:string}) {
@@ -41,19 +39,12 @@ function App() {
   const [settingsKey,setSettingsKey]=useState(0)
   const [version,setVersion]=useState(0)
   const {offlineReady:[offline],needRefresh:[needRefresh,setNeedRefresh],updateServiceWorker}=useRegisterSW()
-  const templates=state.templates
   const reports=useMemo(()=>state.reports.filter(report=>ids.includes(report.id)),[state.reports,ids])
   async function refresh() {setState(await loadState())}
   useEffect(()=>{
     async function initialize() {
       setLoading(true);setProblem('')
       try {
-        const stored=await loadState()
-        // A persisted marker prevents deleted presets from being recreated.
-        if(!localStorage.getItem('report-studio-presets-v1')) {
-          if(!stored.templates.length) await Promise.all(builtinTemplates.map(saveTemplate))
-          localStorage.setItem('report-studio-presets-v1','1')
-        }
         await refresh()
       }catch(error){setProblem(errorMessage(error))}
       finally{setLoading(false)}
@@ -68,24 +59,11 @@ function App() {
   const notify=(message:string,error=false)=>setNotice({message,error})
   function go(next:Page){if(next!==page)setConfigure(false);setPage(next);if(window.innerWidth<=760)setNav(false);window.scrollTo({top:0})}
   function base():View {const {company,logo,date,time}=state.settings;return {...defaultView,company,logo,date,time}}
-  function withTemplate(template:State['templates'][number]):View {
-    const saved=structuredClone(template.view)
-    return {...saved,company:saved.company || state.settings.company,logo:saved.logo || state.settings.logo}
-  }
-  function open(next:string[],templateId=state.settings.template) {
+  function open(next:string[]) {
     setIds(next)
     setConfigure(false)
-    const template=templates.find(item=>item.id===templateId)
-    setView(template?withTemplate(template):base())
+    setView(base())
     go('editor')
-  }
-  function apply(id:string) {
-    const template=templates.find(item=>item.id===id)
-    if(!template) return
-    if(!reports.length && state.reports.length) setIds([state.reports[0].id])
-    setView(withTemplate(template))
-    go('editor')
-    notify('Plantilla aplicada.')
   }
   function reset(){setIds([]);setView({...defaultView});setSettingsKey(key=>key+1)}
   const controls=page==='editor'||page==='charts'
@@ -105,7 +83,7 @@ function App() {
           </button>
           {([
             {label:'General',items:['home']},
-            {label:'Reportes y análisis',items:['editor','charts','templates']},
+            {label:'Reportes y análisis',items:['editor','charts']},
             {label:'Herramientas',items:['settings']},
           ] as {label:string;items:Page[]}[]).map(group=><div className="nav-group" key={group.label}>
             <p className="nav-group-label">{group.label}</p>
@@ -144,16 +122,14 @@ function App() {
             const next=e.target.checked?[...ids,report.id]:ids.filter(id=>id!==report.id)
             setIds(next)
             if(!ids.length && next.length) {
-              const template=templates.find(item=>item.id===state.settings.template)
-              setView(template?withTemplate(template):base())
+              setView(base())
             }
           }}/>{report.name} · {report.sheet}</label>) : <button onClick={()=>go('import')}>Ir a importar</button>}</div></details>}
-        {page==='home' && <Home {...{reports:state.reports,templates,open,refresh,notify}} importFiles={()=>go('import')}/>}
+        {page==='home' && <Home {...{reports:state.reports,open,refresh,notify}} importFiles={()=>go('import')}/>}
         {page==='import' && <ImportPage {...{reports:state.reports,open,refresh,notify}} done={()=>go('home')}/>}
         {page==='editor' && <Editor {...{reports,view,update:setView,configure,notify}}/>}
         {page==='charts' && <Charts {...{reports,view,configs:state.charts,refresh,notify}}/>}
-        {page==='templates' && <Templates {...{state,templates,view,apply,refresh,notify}}/>}
-        {page==='settings' && <SettingsPage key={settingsKey} {...{state,templates,refresh,notify,reset,offline:offline || !!navigator.serviceWorker?.controller}}
+        {page==='settings' && <SettingsPage key={settingsKey} {...{state,refresh,notify,reset,offline:offline || !!navigator.serviceWorker?.controller}}
           install={install?()=>{void install.prompt().then(()=>install.userChoice).then(()=>setInstall(undefined)).catch(error=>notify(errorMessage(error),true))}:undefined}/>}
         </>}
       </main>

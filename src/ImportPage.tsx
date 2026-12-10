@@ -7,7 +7,7 @@ import { errorMessage, Field, FileButton } from './ui'
 
 type Pending = {file: File; draft: Draft; encoding: string; sheets: {use:boolean; header:number}[]}
 export function ImportPage({reports, open, refresh, notify, done}: {
-  reports:Report[];open:(ids:string[],templateId?:string)=>void;refresh:()=>Promise<void>;notify:(message:string,error?:boolean)=>void;done:()=>void
+  reports:Report[];open:(ids:string[])=>void;refresh:()=>Promise<void>;notify:(message:string,error?:boolean)=>void;done:()=>void
 }) {
   const [pending,setPending] = useState<Pending[]>([])
   const [focus,setFocus] = useState(0)

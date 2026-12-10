@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { iso } from './data'
 import { remove } from './storage'
-import { hik, type Report, type Template } from './model'
-import { Empty, errorMessage, Field } from './ui'
+import { hik, type Report } from './model'
+import { Empty, errorMessage } from './ui'
 
 export function reportRange(report: Report) {
   let from = '', to = ''
@@ -16,24 +16,11 @@ export function reportRange(report: Report) {
   return from ? from + (from !== to ? ' a ' + to : '') : 'Sin periodo identificado'
 }
 
-export function Home({reports, templates, open, refresh, notify, importFiles}: {
-  reports:Report[];templates:Template[];open:(ids:string[],templateId?:string)=>void;refresh:()=>Promise<void>;notify:(message:string,error?:boolean)=>void;importFiles:()=>void
+export function Home({reports, open, refresh, notify, importFiles}: {
+  reports:Report[];open:(ids:string[])=>void;refresh:()=>Promise<void>;notify:(message:string,error?:boolean)=>void;importFiles:()=>void
 }) {
   const [marked,setMarked] = useState<string[]>([])
-  const [quickReport,setQuickReport] = useState('')
-  const attendanceReports = reports.filter(report=>report.hik)
-  const shortcuts = ['daily','weekly'].flatMap(id=>templates.filter(template=>template.id===id))
-  const quickId = attendanceReports.some(report=>report.id===quickReport) ? quickReport : attendanceReports[0]?.id
   return <div className="stack">
-    {quickId && !!shortcuts.length && <section className="surface stack">
-      <h2>Abrir con una plantilla</h2>
-      <div className="quick-start">
-        {attendanceReports.length>1 && <Field label="Reporte de asistencia"><select value={quickId} onChange={event=>setQuickReport(event.target.value)}>
-          {attendanceReports.map(report=><option key={report.id} value={report.id}>{report.name} · {report.sheet}</option>)}
-        </select></Field>}
-        <div className="actions">{shortcuts.map(template=><button key={template.id} onClick={()=>open([quickId],template.id)}>{template.name}</button>)}</div>
-      </div>
-    </section>}
     <section className="surface stack">
       <div className="split"><div><h2>Reportes locales</h2><p>{reports.length} reportes · {reports.reduce((total,report)=>total+report.rows.length,0).toLocaleString('es-MX')} registros</p></div>
       <button disabled={!marked.some(id=>reports.some(report=>report.id === id))} onClick={()=>open(marked.filter(id=>reports.some(report=>report.id===id)))}>Abrir selección</button></div>

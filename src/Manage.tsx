@@ -1,64 +1,12 @@
 import { useState } from 'react'
 import { download } from './exporter'
-import type { Settings, Template, View } from './model'
-import { makeBackup, readBackup, remove, replaceState, saveSettings, saveTemplate, type State } from './storage'
-import { privateView } from './templates'
-import { makeTemplate, validateTemplate } from './validation'
+import type { Settings } from './model'
+import { makeBackup, readBackup, replaceState, saveSettings, type State } from './storage'
 import { errorMessage, Field, FileButton, readLogo } from './ui'
 
 type Actions={refresh:()=>Promise<void>;notify:(message:string,error?:boolean)=>void}
-export function Templates({state,templates,view,apply,refresh,notify}:Actions & {
-  state:State;templates:Template[];view:View;apply:(id:string)=>void;
-}) {
-  const [name,setName]=useState('')
-  const [retain,setRetain]=useState(false)
-  async function run(action:()=>Promise<unknown>,message:string) {
-    try {await action();await refresh();notify(message)}catch(error){notify(errorMessage(error),true)}
-  }
-  function create() {
-    if (!name.trim() || retain && !confirm('Los filtros y reglas pueden incluir datos personales. ¿Guardar los valores concretos?')) return
-    void run(()=>saveTemplate({id:crypto.randomUUID(),name:name.trim(),view:retain ? view : privateView(view)}),'Plantilla guardada.')
-    setName('')
-  }
-  return <div className="stack">
-    <section className="surface stack"><h2>Nueva plantilla a partir del editor</h2>
-      <div className="form-grid"><Field label="Nombre"><input value={name} onChange={e=>setName(e.target.value)} placeholder="Nombre de la plantilla"/></Field></div>
-      <label className="check"><input type="checkbox" checked={retain} onChange={e=>setRetain(e.target.checked)}/> Incluir valores concretos de filtros y reglas</label>
-      <div className="actions"><button className="primary" disabled={!name.trim()} onClick={create}>Guardar plantilla</button>
-        <FileButton accept=".json" onFiles={([file])=>void run(async()=>{
-          if(file.size>8*1024*1024) throw new Error('La plantilla supera el límite de 8 MB.')
-          const item=validateTemplate(JSON.parse(await file.text()))
-          await saveTemplate({...item,id:crypto.randomUUID()})
-        },'Plantilla importada.')}>Importar JSON</FileButton></div>
-    </section>
-    <section className="surface stack"><h2>Biblioteca de plantillas</h2><div className="template-list">
-      {templates.map(item=><article className="template-row" key={item.id}><div><h3>{item.name}</h3><small>{state.settings.template===item.id?'Plantilla predeterminada':
-        ({table:'Tabla',employee:'Por empleado',department:'Por departamento',matrix:'Concentrado'})[item.view.mode]}</small></div>
-        <div className="actions">
-          <button onClick={()=>apply(item.id)}>Aplicar</button>
-          <button onClick={()=>{const next=prompt('Nombre de la plantilla',item.name)?.trim();if(next) void run(()=>saveTemplate({...item,name:next}),'Plantilla renombrada.')}}>Renombrar</button>
-          <button onClick={()=>{if(confirm('¿Reemplazar la configuración de esta plantilla por la vista actual?')) {
-            if(retain && !confirm('¿Incluir los valores concretos de filtros y reglas?')) return
-            void run(()=>saveTemplate({...item,view:retain?view:privateView(view)}),'Plantilla actualizada.')
-          }}}>Actualizar con la vista</button>
-          <button onClick={()=>void run(()=>saveTemplate({...item,id:crypto.randomUUID(),name:item.name+' (copia)'}),'Plantilla duplicada.')}>Duplicar</button>
-          <button onClick={()=>{
-            const hasValues=item.view.filters.some(filter=>filter.value) || item.view.rules.some(rule=>rule.value) || item.view.chartConfigs.some(chart=>chart.filters.some(filter=>filter.value))
-            if(hasValues && !confirm('La plantilla puede contener datos personales en filtros o reglas. ¿Exportar con esos valores?')) return
-            download(JSON.stringify(makeTemplate(item),null,2),item.name+'.json','application/json')
-          }}>Exportar JSON</button>
-          <button onClick={()=>void run(()=>saveSettings({...state.settings,template:state.settings.template===item.id?'':item.id}),'Preferencia guardada.')}>
-            {state.settings.template===item.id?'Quitar preferencia':'Predeterminada'}</button>
-          <button className="danger" onClick={()=>{if(confirm('¿Eliminar esta plantilla local?')) void run(async()=>{
-            if(state.settings.template===item.id) await saveSettings({...state.settings,template:''})
-            await remove('templates',item.id)
-          },'Plantilla eliminada.')}}>Eliminar</button>
-        </div></article>)}
-    </div>{!templates.length && <p>No hay plantillas guardadas.</p>}</section>
-  </div>
-}
-export function SettingsPage({state,templates,refresh,notify,install,offline,reset}:Actions & {
-  state:State;templates:Template[];install?:()=>void;offline:boolean;reset:()=>void;
+export function SettingsPage({state,refresh,notify,install,offline,reset}:Actions & {
+  state:State;install?:()=>void;offline:boolean;reset:()=>void;
 }) {
   const [prefs,setPrefs]=useState<Settings>(state.settings)
   const [usage,setUsage]=useState('')
@@ -76,7 +24,7 @@ export function SettingsPage({state,templates,refresh,notify,install,offline,res
         {prefs.logo && <button onClick={()=>setPrefs({...prefs,logo:''})}>Quitar</button>}</div>
       <div className="form-grid"><Field label="Fecha"><select value={prefs.date} onChange={e=>setPrefs({...prefs,date:e.target.value})}><option value="dmy">DD/MM/AAAA</option><option value="iso">AAAA-MM-DD</option></select></Field>
         <Field label="Hora"><select value={prefs.time} onChange={e=>setPrefs({...prefs,time:e.target.value})}><option value="24">24 horas</option><option value="12">12 horas</option></select></Field>
-        <Field label="Plantilla predeterminada"><select value={prefs.template} onChange={e=>setPrefs({...prefs,template:e.target.value})}><option value="">Vista inicial</option>{templates.map(item=><option value={item.id} key={item.id}>{item.name}</option>)}</select></Field></div>
+      </div>
       <button className="primary self-start" disabled={busy} onClick={()=>void run(()=>saveSettings(prefs),'Preferencias guardadas.')}>Guardar preferencias</button>
     </section>
     <section className="surface stack"><h2>Almacenamiento local</h2>
