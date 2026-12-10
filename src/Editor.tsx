@@ -2,7 +2,7 @@ import { useMemo, useState, type CSSProperties } from 'react'
 import { flexRender, getCoreRowModel, getPaginationRowModel, getSortedRowModel, useReactTable, type ColumnDef, type SortingState } from '@tanstack/react-table'
 import { aggregate, blank, comparable, dataset, display, employee, filterRows, groups, iso, matches, period } from './data'
 import { compatible, conflicts } from './importer'
-import { aggregates, columnStyle, hik, type Column, type ColumnStyle, type RecordRow, type Report, type View } from './model'
+import { aggregates, columnStyle, hik, type Column, type ColumnStyle, type RecordRow, type Report, type Settings, type View } from './model'
 import { alignColumns, missingFields, remap } from './templates'
 import { exportReport, type Output } from './exporter'
 import { EditorOptions, ExportOptions } from './EditorOptions'
@@ -11,8 +11,8 @@ import { ColumnSelect, Empty, errorMessage, Field, Filters, Panel } from './ui'
 const matrixLabels:Record<string,string> = {punches:'Entrada y salida',[hik.inTime]:'Entrada',[hik.outTime]:'Salida',
   [hik.worked]:'Horas trabajadas',[hik.original]:'Estado de asistencia',[hik.status]:'Estado de fichaje'}
 type Props = {reports:Report[];view:View;update:(view:View)=>void;
-  configure:boolean;notify:(message:string,error?:boolean)=>void}
-export function Editor({reports,view,update,configure,notify}:Props) {
+  configure:boolean;exportDefaults:Settings;notify:(message:string,error?:boolean)=>void}
+export function Editor({reports,view,update,configure,notify,exportDefaults}:Props) {
   const [search,setSearch] = useState('')
   const [tools,setTools] = useState<'columns'|'filters'|'export'|null>(null)
   const [sort,setSort] = useState<SortingState>([])
@@ -145,7 +145,7 @@ export function Editor({reports,view,update,configure,notify}:Props) {
           </div>
         </div>
         {tools==='filters' && <div className="control-group"><Filters filters={view.filters} columns={styles} set={filters=>set({filters})}/></div>}
-        {tools==='export' && <div className="control-group"><ExportOptions initialView={{...view,title:view.title || (reports.length===1?reports[0].name:'Reportes consolidados'),accent:'#f2f5f8'}} {...{filename,setFilename,exportFile,exporting}}/></div>}
+        {tools==='export' && <div className="control-group"><ExportOptions initialView={{...view,company:exportDefaults.company,logo:exportDefaults.logo,title:view.title || (reports.length===1?reports[0].name:'Reportes consolidados'),accent:'#f2f5f8'}} {...{filename,setFilename,exportFile,exporting}}/></div>}
         {selectedCount>0 && <p role="status">{selectedCount} registros seleccionados</p>}
       </section>
       <div className="view-switch" role="group" aria-label="Vista del reporte">

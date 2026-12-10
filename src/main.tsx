@@ -38,7 +38,8 @@ function App() {
   const [install,setInstall]=useState<InstallEvent>()
   const [settingsKey,setSettingsKey]=useState(0)
   const [version,setVersion]=useState(0)
-  const {offlineReady:[offline],needRefresh:[needRefresh,setNeedRefresh],updateServiceWorker}=useRegisterSW()
+  const [dismissedUpdate,setDismissedUpdate]=useState(false)
+  const {offlineReady:[offline],needRefresh:[needRefresh],updateServiceWorker}=useRegisterSW()
   const reports=useMemo(()=>state.reports.filter(report=>ids.includes(report.id)),[state.reports,ids])
   async function refresh() {setState(await loadState())}
   useEffect(()=>{
@@ -58,7 +59,7 @@ function App() {
   },[])
   const notify=(message:string,error=false)=>setNotice({message,error})
   function go(next:Page){if(next!==page)setConfigure(false);setPage(next);if(window.innerWidth<=760)setNav(false);window.scrollTo({top:0})}
-  function base():View {const {company,logo,date,time}=state.settings;return {...defaultView,company,logo,date,time}}
+  function base():View {return {...defaultView}}
   function open(next:string[]) {
     setIds(next)
     setConfigure(false)
@@ -114,7 +115,7 @@ function App() {
         <h1>{pages[page]}</h1>
       </div>{page==='editor' && !!reports.length && <button aria-expanded={configure} onClick={()=>setConfigure(!configure)}>{configure?'Cerrar personalización':'Personalizar reporte'}</button>}</header>
       <main id="main" tabIndex={-1}>
-        {needRefresh && <div className="alert split"><span>Hay una actualización disponible. Guarda los cambios de la vista antes de actualizar.</span><div className="actions"><button onClick={()=>void updateServiceWorker(true)}>Actualizar</button><button onClick={()=>setNeedRefresh(false)}>Más tarde</button></div></div>}
+        {needRefresh && !dismissedUpdate && <div className="alert split"><span>Hay una actualización disponible. Guarda los cambios de la vista antes de actualizar.</span><div className="actions"><button onClick={()=>void updateServiceWorker(true)}>Actualizar</button><button onClick={()=>setDismissedUpdate(true)}>Más tarde</button></div></div>}
         {notice && <div className={'alert split'+(notice.error?' error':' success')} role={notice.error?'alert':'status'}><span>{notice.message}</span><button className="quiet" aria-label="Cerrar aviso" onClick={()=>setNotice(undefined)}>×</button></div>}
         {loading ? <p role="status">Cargando almacenamiento local…</p> : problem ? <Empty title={problem}><button onClick={()=>setVersion(value=>value+1)}>Reintentar</button></Empty> : <>
         {controls && <details className="data-picker"><summary>{reports.length ? 'Cambiar reportes' : 'Seleccionar reportes locales'}</summary>
@@ -127,9 +128,10 @@ function App() {
           }}/>{report.name} · {report.sheet}</label>) : <button onClick={()=>go('import')}>Ir a importar</button>}</div></details>}
         {page==='home' && <Home {...{reports:state.reports,open,refresh,notify}} importFiles={()=>go('import')}/>}
         {page==='import' && <ImportPage {...{reports:state.reports,open,refresh,notify}} done={()=>go('home')}/>}
-        {page==='editor' && <Editor {...{reports,view,update:setView,configure,notify}}/>}
+        {page==='editor' && <Editor {...{reports,view,update:setView,configure,notify}} exportDefaults={state.settings}/>}
         {page==='charts' && <Charts {...{reports,view,configs:state.charts,refresh,notify}}/>}
         {page==='settings' && <SettingsPage key={settingsKey} {...{state,refresh,notify,reset,offline:offline || !!navigator.serviceWorker?.controller}}
+          updateAvailable={needRefresh} applyUpdate={()=>void updateServiceWorker(true)}
           install={install?()=>{void install.prompt().then(()=>install.userChoice).then(()=>setInstall(undefined)).catch(error=>notify(errorMessage(error),true))}:undefined}/>}
         </>}
       </main>

@@ -298,3 +298,30 @@ button.primary:enabled:hover,.drop .button:hover { background:#ad401e; }
 @media(max-width:360px) {
   .statistics-filters { grid-template-columns:minmax(0,1fr); }
 }
+/* Configuración */
+.settings-page { max-width:1200px; margin:0 auto; }
+.settings-heading { margin: 4px 0 24px; }
+.settings-heading > span { color:#d75a2a; font-size:.72rem; font-weight:700; letter-spacing:.09em; }
+.settings-heading h2 { margin:5px 0; font-size:1.55rem; }
+.settings-heading p,.settings-card-heading p,.settings-hint { color:#66768a; font-size:.875rem; line-height:1.5; margin:0; }
+.settings-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; align-items:start; }
+.settings-card { display:flex; flex-direction:column; gap:18px; padding:24px; border-radius:14px; box-shadow:0 3px 14px #1e35540a; }
+.settings-card-heading { display:flex; gap:13px; align-items:flex-start; }
+.settings-card-heading h3 { font-size:1.05rem; margin:0 0 4px; }
+.settings-icon { display:grid; place-items:center; flex:0 0 42px; height:42px; border-radius:12px; color:#db5c2c; background:#fff1e9; font-size:1.2rem; font-weight:700; }
+.settings-label { font-size:.875rem; }
+.settings-logo { margin-top:10px; }
+.settings-stats { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.settings-stats > div { background:#f5f8fc; border:1px solid #e5ebf3; border-radius:10px; padding:13px; min-width:0; }
+.settings-stats span,.settings-status span { display:block; color:#66768a; font-size:.8rem; }
+.settings-stats strong { display:block; font-size:1.15rem; margin-top:5px; }
+.settings-status { display:grid; gap:0; }
+.settings-status > div { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; padding:10px 0; border-bottom:1px solid #e9edf3; font-size:.875rem; }
+.settings-danger { border-top:1px solid #e9edf3; padding-top:14px; color:#a34136; }
+.settings-danger summary,.settings-help summary { cursor:pointer; font-weight:600; font-size:.875rem; }
+.settings-danger p,.settings-help p { color:#66768a; font-size:.875rem; line-height:1.5; }
+.settings-help details { padding:12px 0; border-bottom:1px solid #e9edf3; }
+.settings-help details:first-child { padding-top:0; }
+.settings-help details:last-child { border-bottom:0; padding-bottom:0; }
+@media (max-width:760px) { .settings-grid { grid-template-columns:1fr; } .settings-card { padding:18px; } .settings-heading { margin-bottom:18px; } }
+@media (max-width:380px) { .settings-stats { grid-template-columns:1fr; } }

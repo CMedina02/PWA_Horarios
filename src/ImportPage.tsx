@@ -78,6 +78,7 @@ export function ImportPage({reports, open, refresh, notify, done}: {
     setBusy(true)
     try {
       await addReports(prepared.items)
+      if (navigator.storage?.persist) void navigator.storage.persist().catch(()=>{})
       await refresh()
       setPending([])
       setErrors([])
