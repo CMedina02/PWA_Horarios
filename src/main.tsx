@@ -100,7 +100,7 @@ function App() {
         </div>
         <div className="nav-items">
           <button className="sidebar-import" onClick={()=>go('home')} aria-label="Ir a importar archivos">
-            <Icon path="M12 15V3 M8 7l4-4 4 4 M4 15v5h16v-5"/><span>Importar archivos</span>
+            <Icon path="M5 3h9l5 5v13H5z M14 3v5h5 M9 12l5 5 M14 12l-5 5"/><span>Importar Excel / CSV</span>
           </button>
           {([
             {label:'General',items:['home']},
