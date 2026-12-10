@@ -1,13 +1,12 @@
 import { useState } from 'react'
 import { calculate, display } from './data'
-import { compatibleFormulaColumns, validFormulaSources } from './formulaColumns'
+import { compatibleFormulaColumns, formulaResultKind, validFormulaSources } from './formulaColumns'
 import { operations, type Column, type ColumnStyle, type Formula, type RecordRow, type View } from './model'
 import { ColumnSelect, errorMessage, Field, FileButton, Panel, readLogo } from './ui'
 
 export type EditorOptionsProps = {
   view:View; set:(part:Partial<View>)=>void; columns:ColumnStyle[]; available:Column[]; sample?:RecordRow;
 }
-const kinds = {text:'Texto',date:'Fecha',time:'Hora',duration:'Duración',number:'Número'}
 const initialFormula:Formula = {id:'',label:'',op:'concat',inputs:[],parameter:' ',kind:'text'}
 export function EditorOptions({view,set,columns,available,sample}:EditorOptionsProps) {
   const [formula,setFormula] = useState(initialFormula)
@@ -25,7 +24,9 @@ export function EditorOptions({view,set,columns,available,sample}:EditorOptionsP
     ordered.splice(to,0,ordered.splice(from,1)[0])
     storeColumns(ordered)
   }
-  const formulaSources = actualColumns.filter(item=>!item.id.startsWith('@calc-'))
+  const formulaIndex = view.formulas.findIndex(item=>item.id===formula.id)
+  const allowedCalculations = new Set(view.formulas.slice(0,formulaIndex<0 ? undefined : formulaIndex).map(item=>item.id))
+  const formulaSources = actualColumns.filter(item=>!item.id.startsWith('@calc-') || allowedCalculations.has(item.id))
   const unary = ['part','condition','empty'].includes(formula.op)
   function saveFormula() {
     const count = formula.inputs.filter(Boolean).length
@@ -38,9 +39,16 @@ export function EditorOptions({view,set,columns,available,sample}:EditorOptionsP
       return
     }
     const id = formula.id || '@calc-'+crypto.randomUUID()
-    const item = {...formula,id,label:formula.label.trim()}
+    const item = {...formula,id,label:formula.label.trim(),kind:formulaResultKind(formula.op)}
+    const updatedSources = actualColumns.filter(column=>column.id!==id).concat({id,label:item.label,kind:item.kind})
+    const incompatible = view.formulas.find(existing=>existing.inputs.includes(id) && !validFormulaSources(existing,updatedSources))
+    if (incompatible) {
+      setError('Este cambio no es compatible con la columna «'+incompatible.label+'», que utiliza este resultado.')
+      return
+    }
     const style:ColumnStyle = {id,label:item.label,kind:item.kind,visible:true,width:165,pinned:false}
-    set({formulas:[...view.formulas.filter(item=>item.id!==id),item],
+    const formulas = formulaIndex<0 ? [...view.formulas,item] : view.formulas.map(existing=>existing.id===id ? item : existing)
+    set({formulas,
       columns:columns.some(column=>column.id === id) ? columns.map(column=>column.id===id ? {...column,label:item.label,kind:item.kind} : column) : [...columns,style]})
     setFormula(initialFormula)
     setError('')
@@ -62,12 +70,16 @@ export function EditorOptions({view,set,columns,available,sample}:EditorOptionsP
     <Panel title="Crear columna">
       {view.formulas.map(item=><div className="split control-group" key={item.id}><span>{item.label}</span><div className="actions">
         <button onClick={()=>{setFormula(item);setError('')}}>Editar</button>
-        <button onClick={()=>{if(confirm('¿Eliminar esta columna calculada de la vista?')) set({formulas:view.formulas.filter(formula=>formula.id!==item.id),columns:view.columns.filter(column=>column.id!==item.id),filters:view.filters.filter(filter=>filter.column!==item.id),rules:view.rules.filter(rule=>rule.column!==item.id)})}}>Quitar</button>
+        <button onClick={()=>{
+          const dependent = view.formulas.find(existing=>existing.inputs.includes(item.id))
+          if (dependent) { setError('La columna «'+dependent.label+'» utiliza este resultado. Modifícala antes de eliminarlo.'); return }
+          if(confirm('¿Eliminar esta columna calculada de la vista?')) set({formulas:view.formulas.filter(formula=>formula.id!==item.id),columns:view.columns.filter(column=>column.id!==item.id),filters:view.filters.filter(filter=>filter.column!==item.id),rules:view.rules.filter(rule=>rule.column!==item.id)})
+        }}>Quitar</button>
       </div></div>)}
       <Field label="Nombre de la columna"><input value={formula.label} onChange={e=>setFormula({...formula,label:e.target.value})}/></Field>
       <Field label="Qué quieres hacer"><select value={formula.op} onChange={e=>{
         const op=e.target.value
-        const kind = ['duration','difference'].includes(op) ? 'duration' : ['add','subtract','multiply','divide','part'].includes(op) ? 'number' : 'text'
+        const kind = formulaResultKind(op)
         setError('')
         setFormula({...formula,op,kind,inputs:[],parameter:op==='concat'?' ':op==='part'?'año':''})
       }}>{Object.entries(operations).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></Field>
@@ -80,10 +92,7 @@ export function EditorOptions({view,set,columns,available,sample}:EditorOptionsP
       <button disabled={unary && formula.inputs.length>=1 || formula.op==='difference' && formula.inputs.length>=2 || compatibleFormulaColumns(formula,formulaSources,formula.inputs.length).length===0} onClick={()=>setFormula({...formula,inputs:[...formula.inputs,'']})}>Agregar columna de origen</button>
       {['concat','condition'].includes(formula.op) && <Field label={formula.op === 'concat' ? 'Separador' : 'Valor esperado'}><input value={formula.parameter} onChange={e=>setFormula({...formula,parameter:e.target.value})}/></Field>}
       {formula.op === 'part' && <Field label="Parte de la fecha"><select value={formula.parameter} onChange={e=>setFormula({...formula,parameter:e.target.value})}><option>año</option><option>mes</option><option>día</option></select></Field>}
-      <Field label="Tipo de resultado"><select value={formula.kind} onChange={e=>setFormula({...formula,kind:e.target.value as Column['kind']})}>
-        {Object.entries(kinds).map(([value,label])=><option key={value} value={value}>{label}</option>)}
-      </select></Field>
-      {sample && !!formula.inputs.length && <p>Vista previa · {display(calculate(formula,sample.values),formula.kind,view)}</p>}
+      {sample && !!formula.inputs.length && <p>Vista previa · {display(calculate(formula,sample.values),formulaResultKind(formula.op),view)}</p>}
       {error && <p className="alert error">{error}</p>}
       <button onClick={saveFormula}>{formula.id ? 'Actualizar columna' : 'Crear columna'}</button>
     </Panel>

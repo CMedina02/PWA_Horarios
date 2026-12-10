@@ -1,5 +1,11 @@
 import type { Column, Formula } from './model'
 
+export function formulaResultKind(operation: string): Column['kind'] {
+  if (['duration','difference'].includes(operation)) return 'duration'
+  if (['add','subtract','multiply','divide','part'].includes(operation)) return 'number'
+  return 'text'
+}
+
 export function compatibleFormulaColumns(formula: Formula, columns: Column[], index: number): Column[] {
   const first = columns.find(column=>column.id===formula.inputs[index===0 ? 1 : 0])
   return columns.filter(column=>{

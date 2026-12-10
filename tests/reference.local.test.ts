@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { dataset } from '../src/data'
 import { detectHeader, prepareReport, readFile } from '../src/importer'
 import { hik } from '../src/model'
+import { compatibleFormulaColumns, formulaResultKind } from '../src/formulaColumns'
 
 const reference = process.env.REPORT_STUDIO_REFERENCE
 describe.skipIf(!reference)('Referencia local de Hik-Connect',()=>{
@@ -15,6 +16,15 @@ describe.skipIf(!reference)('Referencia local de Hik-Connect',()=>{
     expect(report.hik).toBe(true)
     expect(report.columns).toHaveLength(33)
     expect(report.rows).toHaveLength(47)
+    expect(report.columns.map(column=>column.kind)).toEqual([
+      'text','text','text','text','text','date','text','text',
+      'date','time','date','time','date','time','text','text','text',
+      'date','time','text','text','text','text',
+      'duration','duration','duration','duration','duration','duration','duration','duration','duration','text',
+    ])
+    const hiddenDuration = report.columns.find(column=>column.id===hik.late)!
+    const formula = {id:'test',label:'Prueba',op:'duration',inputs:[],parameter:'',kind:formulaResultKind('duration')}
+    expect(compatibleFormulaColumns(formula,report.columns,0)).toContainEqual(hiddenDuration)
     const {rows}=dataset([report],[])
     expect(rows.every(row=>row.values[hik.original]==='Ausente')).toBe(true)
     expect(rows.some(row=>row.values[hik.status]==='Completo')).toBe(true)
