@@ -90,12 +90,11 @@ function App() {
   return <div className={'app'+(nav?' nav-open':'')}>
     <a className="skip" href="#main">Saltar al contenido</a>
     <nav id="main-navigation" className="sidebar" aria-label="Navegación principal">
-      <button className="sidebar-toggle icon-button" aria-label={nav?'Contraer menú':'Expandir menú'} aria-controls="main-navigation" aria-expanded={nav} onClick={()=>setNav(!nav)}>
-        <Icon path={nav?'M15 5l-7 7 7 7':'M7 5l7 7-7 7 M12 5l7 7-7 7'}/>
-      </button>
       <div className="sidebar-content">
         <div className="brand" role="group" aria-label="Estroktor Studio, diseñador de reportes">
-          <span className="brand-emblem"><img src="/icons/estroktor-logo.png" alt="" width="1902" height="827"/></span>
+          <button className="brand-toggle" aria-label={nav?'Contraer menú':'Expandir menú'} aria-controls="main-navigation" aria-expanded={nav} title={nav?'Contraer menú':'Expandir menú'} onClick={()=>setNav(!nav)}>
+            <span className="brand-emblem"><img src="/icons/estroktor-logo.png" alt="" width="1902" height="827"/></span>
+          </button>
           <div><strong className="brand-name">ESTROKTOR <span>STUDIO</span></strong><small>Diseñador de reportes</small></div>
         </div>
         <div className="nav-items">
