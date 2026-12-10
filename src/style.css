@@ -359,3 +359,14 @@ button.primary:enabled:hover,.drop .button:hover { background:#ad401e; }
   .settings-section-help { grid-template-areas:'help-panel'; }
   .settings-tabs button { padding:10px; }
 }
+/* Mantiene el área de trabajo estable al cambiar de sección. */
+.settings-page { width:100%; min-width:0; }
+.settings-grid { min-height: min(590px, 68vh); padding:20px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; align-content:start; }
+.settings-section-export .settings-export { max-width:none; }
+.settings-section-help .settings-help-panel { min-height:390px; }
+.settings-tabs button { font-weight:600; }
+.settings-tabs button[aria-current="page"] { font-weight:600; }
+@media (max-width:760px) {
+  .settings-grid { min-height:0; padding:12px; }
+  .settings-section-help .settings-help-panel { min-height:0; }
+}
