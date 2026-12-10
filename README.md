@@ -1,4 +1,4 @@
-# Report Studio
+# Estroktor Studio
 
 PWA en español para importar, revisar, personalizar y exportar reportes tabulares desde una computadora autorizada. La Fase 1 usa archivos locales CSV y XLSX y procesa los datos en el navegador.
 
@@ -22,11 +22,11 @@ Abre la dirección que indica Vite, normalmente `http://localhost:4173`. El serv
 
 ## Uso
 
-1. En **Inicio**, selecciona o arrastra archivos. Revisa la hoja, la fila de encabezados y la codificación antes de confirmar el lote.
-2. Abre un reporte o consolida una selección en el **Editor de reportes**. Configura columnas, filtros, cálculos, estilo y reglas. Cambia entre tabla, grupos y concentrado. Revisa las coincidencias por empleado y fecha y elige cuáles incluir en la vista.
-3. En **Gráficas y estadísticas**, selecciona un campo de agrupación y una métrica. Guarda la configuración o descarga una imagen PNG.
+1. En **Inicio**, selecciona o arrastra archivos. Para un archivo de una hoja con encabezados reconocibles, revisa la muestra y pulsa **Importar**. Usa **Cambiar opciones** para ajustar la hoja, los encabezados o la codificación.
+2. Abre un reporte o usa **Asistencia diaria** o **Concentrado semanal** desde Inicio. En el editor, busca, filtra o exporta. Abre **Personalizar reporte** para cambiar la vista, las columnas, los cálculos o el estilo. Revisa las coincidencias por empleado y fecha antes de elegir cuáles incluir.
+3. En **Gráficas y estadísticas**, consulta el resumen y las gráficas guardadas. Usa **Crear gráfica** o **Editar gráfica** para ajustar la agrupación y la métrica. Puedes descargar la gráfica como PNG.
 4. Guarda la vista como plantilla o aplica una de las seis configuraciones iniciales. Puedes intercambiar configuraciones mediante JSON.
-5. En el panel de exportación del editor, elige el alcance, el nombre y el formato. XLSX conserva el diseño de la tabla. CSV guarda datos tabulares en UTF-8 con BOM.
+5. En **Exportar**, elige el alcance, el nombre y el formato. XLSX conserva el diseño de la tabla. CSV guarda datos tabulares en UTF-8 con BOM.
 6. Desde **Configuración**, exporta un respaldo de los reportes y las configuraciones o valida y restaura uno. La restauración reemplaza los datos locales después de confirmar.
 
 ## Procesamiento y privacidad

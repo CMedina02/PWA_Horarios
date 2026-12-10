@@ -1,15 +1,14 @@
 import { useState } from 'react'
 import { calculate, display } from './data'
 import { operations, type Column, type ColumnStyle, type Formula, type RecordRow, type View } from './model'
-import { ColumnSelect, errorMessage, Field, FileButton, Filters, Panel, readLogo } from './ui'
+import { ColumnSelect, errorMessage, Field, FileButton, Panel, readLogo } from './ui'
 
 export type EditorOptionsProps = {
   view:View; set:(part:Partial<View>)=>void; columns:ColumnStyle[]; available:Column[]; sample?:RecordRow;
-  filename:string; setFilename:(value:string)=>void; exportFile:(type:'csv'|'xlsx')=>void; exporting:boolean;
 }
 const kinds = {text:'Texto',date:'Fecha',time:'Hora',duration:'Duración',number:'Número'}
 const initialFormula:Formula = {id:'',label:'',op:'concat',inputs:[],parameter:' ',kind:'text'}
-export function EditorOptions({view,set,columns,available,sample,filename,setFilename,exportFile,exporting}:EditorOptionsProps) {
+export function EditorOptions({view,set,columns,available,sample}:EditorOptionsProps) {
   const [formula,setFormula] = useState(initialFormula)
   const [error,setError] = useState('')
   const [columnId,setColumnId] = useState('')
@@ -50,17 +49,11 @@ export function EditorOptions({view,set,columns,available,sample,filename,setFil
           <button onClick={()=>move(1)} aria-label="Mover columna a la derecha">→</button>
           <label className="check"><input type="checkbox" checked={column.pinned} onChange={e=>changeColumn({pinned:e.target.checked})}/> Fijar</label>
         </div>
-        <Field label="Encabezado"><input value={column.label} onChange={e=>changeColumn({label:e.target.value})}/></Field>
-        <Field label="Ancho (px)"><input type="number" min="70" max="600" value={column.width} onChange={e=>{const width=+e.target.value;if(width>=70 && width<=600) changeColumn({width})}}/></Field>
-        <Field label="Formato de columna"><select value={column.kind} onChange={e=>changeColumn({kind:e.target.value as Column['kind']})}>
-          {Object.entries(kinds).map(([value,label])=><option key={value} value={value}>{label}</option>)}
-        </select></Field>
         <fieldset className="column-list"><legend>Columnas visibles</legend>{columns.map(item=><label key={item.id} className="check">
           <input type="checkbox" checked={item.visible} onChange={e=>storeColumns(columns.map(column=>column.id===item.id ? {...column,visible:e.target.checked} : column))}/>{item.label}
         </label>)}</fieldset>
       </>}
     </Panel>
-    <Panel title="Filtros"><Filters filters={view.filters} columns={actualColumns} set={filters=>set({filters})}/></Panel>
     <Panel title="Columnas calculadas">
       {view.formulas.map(item=><div className="split control-group" key={item.id}><span>{item.label}</span><div className="actions">
         <button onClick={()=>{setFormula(item);setError('')}}>Editar</button>
@@ -119,12 +112,18 @@ export function EditorOptions({view,set,columns,available,sample,filename,setFil
       })}
       <button disabled={!actualColumns.length} onClick={()=>set({rules:[...view.rules,{column:actualColumns[0].id,op:'empty',value:'',color:'#fff0cd'}]})}>Añadir regla</button>
     </Panel>
-    <Panel title="Exportación">
+  </div>
+}
+
+export function ExportOptions({view,set,filename,setFilename,exportFile,exporting}: {
+  view:View;set:(part:Partial<View>)=>void;filename:string;setFilename:(value:string)=>void;
+  exportFile:(format:'csv'|'xlsx')=>void;exporting:boolean;
+}) {
+  return <div className="stack">
       <Field label="Nombre del archivo"><input value={filename} onChange={e=>setFilename(e.target.value)}/></Field>
       <Field label="Registros"><select value={view.scope} onChange={e=>set({scope:e.target.value as View['scope']})}><option value="all">Todos</option><option value="filtered">Filtrados</option><option value="selected">Seleccionados</option></select></Field>
       <Field label="Separador CSV"><select value={view.delimiter} onChange={e=>set({delimiter:e.target.value})}><option value=",">Coma</option><option value=";">Punto y coma</option><option value={'\t'}>Tabulador</option></select></Field>
       <p>CSV guarda una tabla de texto. El diseño, tipografías, bordes e imágenes se conservan en XLSX.</p>
       <div className="actions"><button className="primary" disabled={exporting} onClick={()=>exportFile('xlsx')}>Descargar XLSX</button><button disabled={exporting} onClick={()=>exportFile('csv')}>Descargar CSV</button></div>
-    </Panel>
   </div>
 }

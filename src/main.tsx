@@ -7,8 +7,7 @@ import { Charts } from './Charts'
 import { SettingsPage, Templates } from './Manage'
 import { defaultSettings, defaultView, type View } from './model'
 import { loadState, saveTemplate, type State } from './storage'
-import { alignColumns, builtinTemplates, privateView } from './templates'
-import { dataset } from './data'
+import { builtinTemplates } from './templates'
 import { errorMessage, Empty } from './ui'
 import './style.css'
 
@@ -34,7 +33,7 @@ function App() {
   const [ids,setIds]=useState<string[]>([])
   const [view,setView]=useState<View>(defaultView)
   const [nav,setNav]=useState(()=>window.innerWidth>760)
-  const [configure,setConfigure]=useState(()=>window.innerWidth>1050)
+  const [configure,setConfigure]=useState(false)
   const [notice,setNotice]=useState<{message:string;error:boolean}>()
   const [install,setInstall]=useState<InstallEvent>()
   const [settingsKey,setSettingsKey]=useState(0)
@@ -65,15 +64,16 @@ function App() {
     return ()=>window.removeEventListener('beforeinstallprompt',capture)
   },[])
   const notify=(message:string,error=false)=>setNotice({message,error})
-  function go(next:Page){setPage(next);if(window.innerWidth<=760)setNav(false);window.scrollTo({top:0})}
+  function go(next:Page){if(next!==page)setConfigure(false);setPage(next);if(window.innerWidth<=760)setNav(false);window.scrollTo({top:0})}
   function base():View {const {company,logo,date,time}=state.settings;return {...defaultView,company,logo,date,time}}
   function withTemplate(template:State['templates'][number]):View {
     const saved=structuredClone(template.view)
     return {...saved,company:saved.company || state.settings.company,logo:saved.logo || state.settings.logo}
   }
-  function open(next:string[]) {
+  function open(next:string[],templateId=state.settings.template) {
     setIds(next)
-    const template=templates.find(item=>item.id===state.settings.template)
+    setConfigure(false)
+    const template=templates.find(item=>item.id===templateId)
     setView(template?withTemplate(template):base())
     go('editor')
   }
@@ -85,25 +85,15 @@ function App() {
     go('editor')
     notify('Plantilla aplicada.')
   }
-  function save() {
-    const name=prompt('Nombre de la plantilla')?.trim()
-    if(!name) return
-    const retain=confirm('¿Guardar los valores concretos de filtros y reglas? Pueden incluir datos personales. Pulsa Cancelar para guardar solo la configuración.')
-    void (async()=>{
-      try {
-        const {columns,isHik}=dataset(reports,view.formulas)
-        const config={...view,columns:alignColumns(view,columns,isHik),chartConfigs:state.charts}
-        await saveTemplate({id:crypto.randomUUID(),name,view:retain?config:privateView(config)})
-        await refresh();notify('Plantilla guardada.')
-      }catch(error){notify(errorMessage(error),true)}
-    })()
-  }
   function reset(){setIds([]);setView({...defaultView});setSettingsKey(key=>key+1)}
   const controls=page==='editor'||page==='charts'
   return <div className={'app'+(nav?' nav-open':'')}>
     <a className="skip" href="#main">Saltar al contenido</a>
     <nav className="sidebar" aria-label="Navegación principal">
-      <div className="brand"><img src="/icons/studio.svg" alt="" width="36" height="36"/><div><strong>Report Studio</strong><small>Reportes locales</small></div></div>
+      <div className="brand" role="group" aria-label="Estroktor Studio, diseñador de reportes">
+        <span className="brand-emblem"><img src="/icons/estroktor-logo.png" alt="" width="1902" height="827"/></span>
+        <div><strong>Estroktor Studio</strong><small>Diseñador de reportes</small></div>
+      </div>
       <div className="nav-items">{(Object.keys(pages) as Page[]).map(item=><button key={item} aria-current={page===item?'page':undefined} onClick={()=>go(item)}>
         <Icon path={navPaths[item]}/><span>{pages[item]}</span></button>)}</div>
       <div className="sidebar-foot"><span aria-hidden="true"></span> Almacenamiento local</div>
@@ -113,7 +103,7 @@ function App() {
       <header className="topbar"><div className="topbar-left">
         <button className="icon-button" aria-label={nav?'Contraer menú':'Expandir menú'} aria-expanded={nav} onClick={()=>setNav(!nav)}><Icon path="M4 6h16 M4 12h16 M4 18h16"/></button>
         <h1>{pages[page]}</h1>
-      </div>{controls && <button aria-expanded={configure} onClick={()=>setConfigure(!configure)}>{configure?'Ocultar panel':'Configurar'}</button>}</header>
+      </div>{page==='editor' && !!reports.length && <button aria-expanded={configure} onClick={()=>setConfigure(!configure)}>{configure?'Cerrar personalización':'Personalizar reporte'}</button>}</header>
       <main id="main" tabIndex={-1}>
         {needRefresh && <div className="alert split"><span>Hay una actualización disponible. Guarda los cambios de la vista antes de actualizar.</span><div className="actions"><button onClick={()=>void updateServiceWorker(true)}>Actualizar</button><button onClick={()=>setNeedRefresh(false)}>Más tarde</button></div></div>}
         {notice && <div className={'alert split'+(notice.error?' error':' success')} role={notice.error?'alert':'status'}><span>{notice.message}</span><button className="quiet" aria-label="Cerrar aviso" onClick={()=>setNotice(undefined)}>×</button></div>}
@@ -127,9 +117,9 @@ function App() {
               setView(template?withTemplate(template):base())
             }
           }}/>{report.name} · {report.sheet}</label>) : <button onClick={()=>go('home')}>Ir a importar</button>}</div></details>}
-        {page==='home' && <Home {...{reports:state.reports,open,refresh,notify}}/>}
-        {page==='editor' && <Editor {...{reports,view,update:setView,templates,apply,configure,notify,save}}/>}
-        {page==='charts' && <Charts {...{reports,view,configs:state.charts,configure,refresh,notify}}/>}
+        {page==='home' && <Home {...{reports:state.reports,templates,open,refresh,notify}}/>}
+        {page==='editor' && <Editor {...{reports,view,update:setView,configure,notify}}/>}
+        {page==='charts' && <Charts {...{reports,view,configs:state.charts,refresh,notify}}/>}
         {page==='templates' && <Templates {...{state,templates,view,apply,refresh,notify}}/>}
         {page==='settings' && <SettingsPage key={settingsKey} {...{state,templates,refresh,notify,reset,offline:offline || !!navigator.serviceWorker?.controller}}
           install={install?()=>{void install.prompt().then(()=>install.userChoice).then(()=>setInstall(undefined)).catch(error=>notify(errorMessage(error),true))}:undefined}/>}

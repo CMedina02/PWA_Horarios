@@ -9,13 +9,16 @@ import { ColumnSelect, Empty, errorMessage, Field, Filters, Panel } from './ui'
 const chartTypes:Record<string,string> = {bar:'Barras verticales',horizontal:'Barras horizontales',grouped:'Barras agrupadas',line:'Líneas',pie:'Circular',donut:'Dona',number:'Indicador numérico'}
 const palette = ['#167c83','#b25e1a','#8251a8','#47773c','#9b3d61','#536b9b','#92721a']
 const fmt = new Intl.NumberFormat('es-MX',{maximumFractionDigits:2})
-type Props = {reports:Report[];view:View;configs:ChartConfig[];configure:boolean;refresh:()=>Promise<void>;notify:(message:string,error?:boolean)=>void}
+type Props = {reports:Report[];view:View;configs:ChartConfig[];refresh:()=>Promise<void>;notify:(message:string,error?:boolean)=>void}
 
-export function Charts({reports,view,configs,configure,refresh,notify}:Props) {
+export function Charts({reports,view,configs,refresh,notify}:Props) {
   const data=useMemo(()=>dataset(reports,view.formulas),[reports,view.formulas])
   const columns=useMemo(()=>data.columns.map(column=>view.columns.find(item=>item.id===column.id) ?? column),[data,view.columns])
   const initial = {...defaultChart,group:columns.some(column=>column.id===hik.department) ? hik.department : columns[0]?.id ?? ''}
-  const [config,setConfig] = useState<ChartConfig>(()=>view.chartConfigs[0] ?? initial)
+  const choices = [...configs,...view.chartConfigs.filter(chart=>!configs.some(item=>item.id===chart.id))]
+  const [config,setConfig] = useState<ChartConfig>(()=>choices[0] ?? initial)
+  const [editing,setEditing] = useState(false)
+  const [previous,setPrevious] = useState<ChartConfig>()
   const [global,setGlobal] = useState({from:'',to:'',employee:'',department:''})
   const image=useRef<HTMLDivElement>(null)
   const field=(id:string)=>columns.find(column=>column.id===id)
@@ -65,12 +68,14 @@ export function Charts({reports,view,configs,configure,refresh,notify}:Props) {
   else if(config.type==='number' ? overall===null : !points.length || pie && !points.some(item=>Number(item.value)>0)) issue='Sin datos suficientes para calcular la gráfica'
   const useFormat = (value:number) => numbers(value,metric)
   const tooltipFormat = (value:unknown) => typeof value === 'number' ? useFormat(value) : 'Sin datos'
-  const choices = [...configs,...view.chartConfigs.filter(chart=>!configs.some(item=>item.id===chart.id))]
+  const hasChart = editing || choices.some(item=>item.id===config.id)
+  function edit(item:ChartConfig) {setPrevious(config);setConfig(item);setEditing(true)}
+  function cancel() {setConfig(previous ?? choices[0] ?? initial);setEditing(false)}
   async function persist(duplicate=false) {
     try {
       const item = {...config,id:duplicate || !configs.some(item=>item.id===config.id) ? crypto.randomUUID() : config.id,
         title:(config.title.trim() || 'Gráfica')+(duplicate?' (copia)':'')}
-      await saveChart(item);await refresh();setConfig(item);notify('Gráfica guardada.')
+      await saveChart(item);await refresh();setConfig(item);setEditing(false);notify('Gráfica guardada.')
     } catch(error){notify(errorMessage(error),true)}
   }
   async function png() {
@@ -84,26 +89,32 @@ export function Charts({reports,view,configs,configure,refresh,notify}:Props) {
   const activeConfig=configs.find(item=>item.id===config.id)
   const dateValues=date ? base.map(row=>iso(row.values[date.id])).filter(Boolean).sort() : []
   const distribution=field(hik.department) ? [...groups(base,row=>blank(row.values[hik.department])?'Sin departamento':String(row.values[hik.department]))].map(([name,items])=>({name,value:items.length})).sort((a,b)=>b.value-a.value) : []
-  return <div className={'workspace'+(configure?' has-inspector':'')}>
+  return <div className={'workspace'+(editing?' has-inspector':'')}>
     <div className="stack editor-main">
       <section className="surface stack">
         <div><h2>Resumen del periodo</h2><p>{dateValues.length ? dateValues[0]+' a '+dateValues.at(-1) : 'Sin periodo identificado'}</p></div>
-        <div className="form-grid">
+        <Panel title="Filtrar estadísticas"><div className="form-grid">
           {date && <><Field label="Desde"><input type="date" value={global.from} onChange={e=>setGlobal({...global,from:e.target.value})}/></Field>
             <Field label="Hasta"><input type="date" value={global.to} onChange={e=>setGlobal({...global,to:e.target.value})}/></Field></>}
           {!!people.length && field(hik.employee) && <Field label="Empleado"><select value={global.employee} onChange={e=>setGlobal({...global,employee:e.target.value})}><option value="">Todos</option>{people.map(id=><option key={id} value={id}>{id}{employeeNames.get(id)?' · '+employeeNames.get(id):''}</option>)}</select></Field>}
           {!!departments.length && <Field label="Departamento"><select value={global.department} onChange={e=>setGlobal({...global,department:e.target.value})}><option value="">Todos</option>{departments.map(value=><option key={value}>{value}</option>)}</select></Field>}
-        </div>
+        </div></Panel>
         <div className="metrics">{stats.map(([label,value])=><div key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>
       </section>
       {!!distribution.length && <Panel title="Distribución por departamento">
         <div className="distribution">{distribution.map(item=><div key={item.name}><span>{item.name}</span><progress max={base.length} value={item.value}/><strong>{item.value}</strong></div>)}</div>
       </Panel>}
       <section className="surface stack">
-        <div className="split"><h2>{config.title || 'Gráfica sin título'}</h2><button disabled={!!issue} onClick={()=>void png()}>Descargar PNG</button></div>
-        <Field label="Configuración guardada"><select value={choices.some(item=>item.id===config.id) ? config.id : ''} onChange={e=>setConfig(choices.find(item=>item.id===e.target.value) ?? initial)}>
-          <option value="">Nueva gráfica</option>{choices.map(item=><option key={item.id} value={item.id}>{item.title}</option>)}</select></Field>
-        {issue ? <Empty title={issue}/> : <div className="chart" ref={image}>
+        <div className="split"><h2>Gráficas guardadas</h2>
+          {!editing && <button className="primary" onClick={()=>edit({...initial,title:'Nueva gráfica'})}>Crear gráfica</button>}
+        </div>
+        {!!choices.length && !editing && <Field label="Gráfica"><select value={config.id} onChange={e=>{const chart=choices.find(item=>item.id===e.target.value);if(chart)setConfig(chart)}}>
+          {choices.map(item=><option key={item.id} value={item.id}>{item.title}</option>)}</select></Field>}
+        {hasChart && <div className="split"><h3>{config.title || 'Gráfica sin título'}</h3><div className="actions">
+          {!editing && <button onClick={()=>edit(config)}>Editar gráfica</button>}
+          <button disabled={!!issue} onClick={()=>void png()}>Descargar PNG</button>
+        </div></div>}
+        {!hasChart ? <Empty title="Aún no hay gráficas guardadas"/> : issue ? <Empty title={issue}/> : <div className="chart" ref={image}>
           {config.type==='number' ? <svg viewBox="0 0 600 180" role="img" aria-label={config.title} width="100%" height="100%">
             <text x="300" y="65" textAnchor="middle" fontSize="22" fill="#263957">{config.title}</text>
             <text x="300" y="130" textAnchor="middle" fontWeight="bold" fontSize="48" fill={config.color}>{useFormat(overall!)}</text>
@@ -120,12 +131,12 @@ export function Charts({reports,view,configs,configure,refresh,notify}:Props) {
               </Bar>)}</BarChart>}
           </ResponsiveContainer>}
         </div>}
-        {!issue && config.type!=='number' && <Panel title="Datos de la gráfica"><div className="table-scroll"><table><thead><tr><th>Categoría</th>{(subdivisions.length?subdivisions:['Valor']).map(label=><th key={label}>{label}</th>)}</tr></thead><tbody>
+        {hasChart && !issue && config.type!=='number' && <Panel title="Datos de la gráfica"><div className="table-scroll"><table><thead><tr><th>Categoría</th>{(subdivisions.length?subdivisions:['Valor']).map(label=><th key={label}>{label}</th>)}</tr></thead><tbody>
           {points.map(point=><tr key={point.name}><th scope="row">{point.name}</th>{(subdivisions.length?subdivisions:['Valor']).map((label,i)=><td key={label}>{numbers((subdivisions.length?(point as Record<string,unknown>)['series'+i]:point.value) as number|null,metric)}</td>)}</tr>)}
         </tbody></table></div></Panel>}
       </section>
     </div>
-    {configure && <aside className="inspector" aria-label="Configuración de gráfica"><h2>Configurar gráfica</h2><div className="surface stack">
+    {editing && <aside className="inspector" aria-label="Configuración de gráfica"><h2>Configurar gráfica</h2><div className="surface stack">
       <Field label="Título"><input value={config.title} onChange={e=>update({title:e.target.value})}/></Field>
       <Field label="Tipo"><select value={config.type} onChange={e=>update({type:e.target.value})}>{Object.entries(chartTypes).map(([value,label])=><option value={value} key={value}>{label}</option>)}</select></Field>
       {config.type!=='number' && <Field label="Agrupar por"><ColumnSelect columns={columns} value={config.group} set={group=>update({group})} empty="Seleccionar campo"/></Field>}
@@ -137,10 +148,10 @@ export function Charts({reports,view,configs,configure,refresh,notify}:Props) {
       {config.type!=='number' && <><label className="check"><input type="checkbox" checked={config.legend} onChange={e=>update({legend:e.target.checked})}/> Mostrar leyenda</label>
         <label className="check"><input type="checkbox" checked={config.labels} onChange={e=>update({labels:e.target.checked})}/> Mostrar etiquetas</label></>}
       <Panel title="Filtros de la gráfica"><Filters filters={config.filters} columns={columns} set={filters=>update({filters})}/></Panel>
-      <button className="primary" onClick={()=>void persist()}>Guardar gráfica</button>
+      <div className="actions"><button className="primary" onClick={()=>void persist()}>Guardar gráfica</button><button onClick={cancel}>Cancelar</button></div>
       {activeConfig && <div className="actions"><button onClick={()=>void persist(true)}>Duplicar</button><button className="danger" onClick={async()=>{
         if(!confirm('¿Eliminar esta configuración de gráfica?')) return
-        try {await remove('charts',activeConfig.id);await refresh();setConfig(initial);notify('Gráfica eliminada.')}catch(error){notify(errorMessage(error),true)}
+        try {await remove('charts',activeConfig.id);await refresh();setConfig(choices.find(item=>item.id!==activeConfig.id) ?? initial);setEditing(false);notify('Gráfica eliminada.')}catch(error){notify(errorMessage(error),true)}
       }}>Eliminar</button></div>}
     </div></aside>}
   </div>

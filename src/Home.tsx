@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
-import { iso } from './data'
+import { blank, iso, key, numeric } from './data'
 import { addReports, remove } from './storage'
-import { conflicts, detectHeader, prepareReport, readFile, type Draft } from './importer'
-import { hik, type Report } from './model'
+import { conflicts, detectHeader, isHik, prepareReport, readFile, type Draft } from './importer'
+import { hik, type Report, type Template } from './model'
 import { Empty, errorMessage, Field, FileButton } from './ui'
 
 type Pending = {file: File; draft: Draft; encoding: string; sheets: {use:boolean; header:number}[]}
@@ -17,8 +17,8 @@ export function reportRange(report: Report) {
   }
   return from ? from + (from !== to ? ' a ' + to : '') : 'Sin periodo identificado'
 }
-export function Home({reports, open, refresh, notify}: {
-  reports:Report[];open:(ids:string[])=>void;refresh:()=>Promise<void>;notify:(message:string,error?:boolean)=>void
+export function Home({reports, templates, open, refresh, notify}: {
+  reports:Report[];templates:Template[];open:(ids:string[],templateId?:string)=>void;refresh:()=>Promise<void>;notify:(message:string,error?:boolean)=>void
 }) {
   const [pending,setPending] = useState<Pending[]>([])
   const [focus,setFocus] = useState(0)
@@ -26,6 +26,11 @@ export function Home({reports, open, refresh, notify}: {
   const [marked,setMarked] = useState<string[]>([])
   const [errors,setErrors] = useState<string[]>([])
   const [busy,setBusy] = useState(false)
+  const [options,setOptions] = useState(false)
+  const [quickReport,setQuickReport] = useState('')
+  const attendanceReports = reports.filter(report=>report.hik)
+  const shortcuts = ['daily','weekly'].flatMap(id=>templates.filter(template=>template.id===id))
+  const quickId = attendanceReports.some(report=>report.id===quickReport) ? quickReport : attendanceReports[0]?.id
   const active = pending[focus]
   const preview = active?.draft.sheets[sheet]
   const prepared = useMemo(()=>{
@@ -47,6 +52,16 @@ export function Home({reports, open, refresh, notify}: {
     const newIds = new Set(prepared.items.flatMap(report=>report.rows.map(row=>row.id)))
     return conflicts([...reports,...prepared.items].flatMap(report=>report.rows)).filter(([,rows])=>rows.some(row=>newIds.has(row.id))).length
   },[prepared.items,reports])
+  const headerIndex = active?.sheets[sheet]?.header ?? 0
+  const headings = preview?.rows[headerIndex]?.filter(value=>!blank(value)) ?? []
+  const nextRecord = preview?.rows.slice(headerIndex+1).find(row=>row.some(value=>!blank(value)))
+  const recognizable = isHik(headings) || (headings.length>=2 &&
+    headings.every(value=>typeof value==='string' && !!key(value) && numeric(value)===null && !iso(value)) &&
+    new Set(headings.map(value=>key(String(value)))).size===headings.length &&
+    nextRecord?.length===preview?.rows[headerIndex]?.length)
+  const abbreviated = pending.length===1 && active?.sheets.length===1 && prepared.items.length===1 &&
+    recognizable && !prepared.problems.length && !errors.length
+  const showOptions = options || !abbreviated
   async function queue(files:File[]) {
     if (busy) return
     setBusy(true)
@@ -57,6 +72,7 @@ export function Home({reports, open, refresh, notify}: {
         added.push({draft,file,encoding:'auto',sheets:draft.sheets.map((item,index)=>({header:detectHeader(item.rows),use:index === 0}))})
       } catch (error) { failures.push(file.name + ' — ' + errorMessage(error)) }
     }
+    if(!pending.length) setOptions(false)
     setFocus(pending.length && added.length ? pending.length : 0)
     setSheet(0)
     setPending(existing=>[...existing,...added])
@@ -81,7 +97,9 @@ export function Home({reports, open, refresh, notify}: {
       await refresh()
       setPending([])
       setErrors([])
-      notify(prepared.items.length + ' reporte(s) guardado(s).')
+      setOptions(false)
+      notify(prepared.items.length===1 ? 'Reporte importado.' : prepared.items.length+' reportes importados.')
+      if(abbreviated) open([prepared.items[0].id])
     } catch (error) { notify(errorMessage(error),true) }
     finally { setBusy(false) }
   }
@@ -95,8 +113,13 @@ export function Home({reports, open, refresh, notify}: {
     </section>
     {errors.map(message=><p key={message} className="alert error" role="alert">{message}</p>)}
     {!!pending.length && active && preview && <section className="surface stack">
-      <div className="split"><h2>Vista previa de importación</h2><button disabled={busy} onClick={()=>{setPending([]);setErrors([])}}>Cancelar lote</button></div>
-      <div className="form-grid">
+      <div className="split"><div><h2>Revisar importación</h2>{abbreviated && <p>{active.file.name} · {prepared.items[0].rows.length} registros</p>}</div>
+        <div className="actions">
+          {abbreviated && <button aria-expanded={showOptions} onClick={()=>setOptions(!options)}>{options?'Ocultar opciones':'Cambiar opciones'}</button>}
+          <button className="quiet" disabled={busy} onClick={()=>{setPending([]);setErrors([]);setOptions(false)}}>Cancelar</button>
+        </div>
+      </div>
+      {showOptions && <div className="form-grid">
         <Field label="Archivo"><select disabled={busy} value={focus} onChange={event=>{setFocus(+event.target.value);setSheet(0)}}>
           {pending.map((item,index)=><option key={index} value={index}>{item.file.name} ({item.sheets.filter(sheet=>sheet.use).length})</option>)}
         </select></Field>
@@ -107,15 +130,24 @@ export function Home({reports, open, refresh, notify}: {
         {/\.csv$/i.test(active.file.name) && <Field label="Codificación"><select disabled={busy} value={active.encoding} onChange={event=>void encoding(event.target.value)}>
           <option value="auto">Automática</option><option value="utf-8">UTF-8</option><option value="windows-1252">Windows-1252</option><option value="utf-16le">UTF-16 LE</option><option value="utf-16be">UTF-16 BE</option>
         </select></Field>}
-      </div>
-      <label className="check"><input type="checkbox" checked={active.sheets[sheet].use} onChange={event=>updateSheet({use:event.target.checked})}/> Incluir esta hoja</label>
-      <div className="table-scroll"><table><tbody>{preview.rows.slice(Math.max(0,active.sheets[sheet].header-3),active.sheets[sheet].header+7).map((row,index)=>{
-        const i = Math.max(0,active.sheets[sheet].header-3)+index
-        return <tr className={i === active.sheets[sheet].header ? 'preview-header' : ''} key={i}><th scope="row">{i+1}</th>{row.map((cell,col)=><td key={col}>{cell}</td>)}</tr>
+      </div>}
+      {showOptions && <label className="check"><input type="checkbox" checked={active.sheets[sheet].use} onChange={event=>updateSheet({use:event.target.checked})}/> Incluir esta hoja</label>}
+      <div className="table-scroll"><table><tbody>{preview.rows.slice(showOptions ? Math.max(0,active.sheets[sheet].header-3) : active.sheets[sheet].header,active.sheets[sheet].header+(showOptions ? 7 : 4)).map((row,index)=>{
+        const i = (showOptions ? Math.max(0,active.sheets[sheet].header-3) : active.sheets[sheet].header)+index
+        return <tr className={i === active.sheets[sheet].header ? 'preview-header' : ''} key={i}><th scope="row">{i+1}</th>{row.map((cell,col)=>i===active.sheets[sheet].header?<th key={col} scope="col">{cell}</th>:<td key={col}>{cell}</td>)}</tr>
       })}</tbody></table></div>
       {prepared.problems.map(message=><p key={message} className="alert error">{message}</p>)}
       {!!collisions && <p className="alert">{collisions} coincidencia(s) de empleado y fecha. Abre los reportes en el editor para revisar qué versiones incluir en la vista.</p>}
-      <button className="primary self-start" disabled={!prepared.items.length || busy} onClick={()=>void commit()}>Guardar {prepared.items.length} reporte(s) válido(s)</button>
+      <button className="primary self-start" disabled={!prepared.items.length || busy} onClick={()=>void commit()}>{prepared.items.length===1 ? 'Importar' : 'Importar '+prepared.items.length+' reportes válidos'}</button>
+    </section>}
+    {quickId && !!shortcuts.length && !pending.length && <section className="surface stack">
+      <h2>Abrir con una plantilla</h2>
+      <div className="quick-start">
+        {attendanceReports.length>1 && <Field label="Reporte de asistencia"><select value={quickId} onChange={event=>setQuickReport(event.target.value)}>
+          {attendanceReports.map(report=><option key={report.id} value={report.id}>{report.name} · {report.sheet}</option>)}
+        </select></Field>}
+        <div className="actions">{shortcuts.map(template=><button key={template.id} onClick={()=>open([quickId],template.id)}>{template.name}</button>)}</div>
+      </div>
     </section>}
     <section className="surface stack">
       <div className="split"><div><h2>Reportes locales</h2><p>{reports.length} reportes · {reports.reduce((total,report)=>total+report.rows.length,0).toLocaleString('es-MX')} registros</p></div>

@@ -1,19 +1,21 @@
 import { useMemo, useState, type CSSProperties } from 'react'
 import { flexRender, getCoreRowModel, getPaginationRowModel, getSortedRowModel, useReactTable, type ColumnDef, type SortingState } from '@tanstack/react-table'
+import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { aggregate, blank, comparable, dataset, display, employee, filterRows, groups, iso, matches, period } from './data'
 import { compatible, conflicts } from './importer'
-import { aggregates, columnStyle, defaultView, hik, type Column, type ColumnStyle, type RecordRow, type Report, type Template, type View } from './model'
+import { aggregates, columnStyle, hik, type Column, type ColumnStyle, type RecordRow, type Report, type View } from './model'
 import { alignColumns, missingFields, remap } from './templates'
 import { exportReport, type Output } from './exporter'
-import { EditorOptions } from './EditorOptions'
-import { ColumnSelect, Empty, errorMessage, Field, Panel } from './ui'
+import { EditorOptions, ExportOptions } from './EditorOptions'
+import { ColumnSelect, Empty, errorMessage, Field, Filters, Panel } from './ui'
 
 const matrixLabels:Record<string,string> = {punches:'Entrada y salida',[hik.inTime]:'Entrada',[hik.outTime]:'Salida',
   [hik.worked]:'Horas trabajadas',[hik.original]:'Estado de asistencia',[hik.status]:'Estado de fichaje'}
-type Props = {reports:Report[];view:View;update:(view:View)=>void;templates:Template[];apply:(id:string)=>void;
-  configure:boolean;notify:(message:string,error?:boolean)=>void;save:()=>void}
-export function Editor({reports,view,update,templates,apply,configure,notify,save}:Props) {
+type Props = {reports:Report[];view:View;update:(view:View)=>void;
+  configure:boolean;notify:(message:string,error?:boolean)=>void}
+export function Editor({reports,view,update,configure,notify}:Props) {
   const [search,setSearch] = useState('')
+  const [tools,setTools] = useState<'columns'|'filters'|'export'|null>(null)
   const [sort,setSort] = useState<SortingState>([])
   const [summaryMetric,setSummaryMetric] = useState('')
   const [summaryOperation,setSummaryOperation] = useState('count')
@@ -21,11 +23,25 @@ export function Editor({reports,view,update,templates,apply,configure,notify,sav
   const [exclusions,setExclusions] = useState<Record<string,boolean>>({})
   const [filename,setFilename] = useState('reporte')
   const [exporting,setExporting] = useState(false)
-  const [template,setTemplate] = useState('')
   const set = (part:Partial<View>) => update({...view,...part})
   const data = useMemo(()=>dataset(reports,view.formulas),[reports,view.formulas])
-  const styles = alignColumns(view,data.columns,data.isHik)
+  const styles = useMemo(()=>alignColumns(view,data.columns,data.isHik).map(column=>{
+    const sample = data.rows.slice(0,250)
+    const longest = sample.reduce((length,row)=>Math.max(length,display(row.values[column.id],column.kind,view).length),column.label.length)
+    return {...column,width:Math.max(90,Math.min(300,longest*8+32))}
+  }),[view,data])
   const visible = styles.filter(column=>column.visible)
+  function updateColumns(columns:ColumnStyle[]) {
+    const available = new Set(styles.map(column=>column.id))
+    set({columns:[...columns,...view.columns.filter(column=>!available.has(column.id))]})
+  }
+  function moveColumn(index:number, direction:number) {
+    const next = index + direction
+    if (!styles[next] || styles[next].pinned !== styles[index].pinned) return
+    const columns = [...styles]
+    ;[columns[index],columns[next]] = [columns[next],columns[index]]
+    updateColumns(columns)
+  }
   const missing = missingFields(view,data.columns)
   const dateColumn = data.columns.some(column=>column.id===hik.date) ? hik.date : data.columns.find(column=>column.kind==='date')?.id
   const filtered = useMemo(()=>{
@@ -65,7 +81,7 @@ export function Editor({reports,view,update,templates,apply,configure,notify,sav
   }
   const offset = (column:ColumnStyle) => 42 + visible.slice(0,visible.indexOf(column)).filter(item=>item.pinned).reduce((total,item)=>total+item.width,0)
   const position = (column:ColumnStyle):CSSProperties => ({width:column.width,minWidth:column.width,maxWidth:column.width,left:column.pinned ? offset(column) : undefined})
-  const rowCells = (row:RecordRow)=>visible.map(column=><td key={column.id} style={{...position(column),backgroundColor:background(row,column)}} className={column.pinned?'pinned':''}>{text(row,column)}</td>)
+  const rowCells = (row:RecordRow)=>visible.map(column=><td key={column.id} style={{...position(column),backgroundColor:background(row,column)}} className={column.pinned?'pinned':''}>{column.id===hik.status && !blank(row.values[column.id]) ? <span className={'status-pill '+({'Completo':'complete','Incompleto':'incomplete','Sin fichaje':'missing'}[String(row.values[column.id])] ?? '')}>{text(row,column)}</span> : text(row,column)}</td>)
   const rowCheckbox=(row:RecordRow)=><input type="checkbox" aria-label={'Seleccionar registro '+row.line+' de '+row.source} checked={!!selected[row.id]} onChange={event=>toggle(row,event.target.checked)}/>
   function matrix(rows:RecordRow[]) {
     const byPerson = groups(rows.filter(row=>dateColumn && dates.includes(iso(row.values[dateColumn]))),employee)
@@ -106,25 +122,55 @@ export function Editor({reports,view,update,templates,apply,configure,notify,sav
   const tableStyle = {'--table-accent':view.accent,'--cell-align':view.align,fontFamily:view.font,fontSize:view.size} as CSSProperties
   const currentMatrix = view.mode==='matrix' ? matrix(sorted) : []
   const tableClass = 'report-table' + (view.stripes?' striped':'') + (view.borders?' bordered':'')
-  return <div className={'workspace'+(configure?' has-inspector':'')}>
+  const attendance = data.isHik && data.columns.some(column=>column.id===hik.status)
+  const statusCounts = ['Completo','Incompleto','Sin fichaje'].map(label=>({label,count:filtered.filter(row=>row.values[hik.status]===label).length}))
+  const classifiedCount = statusCounts.reduce((total,item)=>total+item.count,0)
+  const employees = new Set(filtered.filter(row=>!blank(row.values[hik.employee]) || !blank(row.values[hik.name])).map(employee)).size
+  const dailyCounts = dateColumn ? [...groups(filtered.filter(row=>!!iso(row.values[dateColumn])),row=>iso(row.values[dateColumn]))]
+    .sort(([a],[b])=>a.localeCompare(b)).map(([date,rows])=>({
+      date, Completo:rows.filter(row=>row.values[hik.status]==='Completo').length,
+      Incompleto:rows.filter(row=>row.values[hik.status]==='Incompleto').length,
+      'Sin fichaje':rows.filter(row=>row.values[hik.status]==='Sin fichaje').length,
+    })) : []
+  return <div className={'workspace'+(configure || tools==='columns'?' has-inspector':'')}>
     <section className="stack editor-main">
       {!compatible(reports) && <p className="alert">Los reportes tienen columnas incompatibles. Se muestra la unión de campos y las celdas faltantes quedan vacías.</p>}
       {!!missing.length && <Panel title={'Campos pendientes de correspondencia · '+missing.length} open>
         {missing.map(id=><Field key={id} label={view.columns.find(column=>column.id===id)?.label ?? id}><ColumnSelect columns={data.columns} value="" empty="Elegir columna equivalente" set={value=>value && update(remap(view,id,value))}/></Field>)}
       </Panel>}
-      <section className="surface stack">
-        <div className="split"><div className="report-title">{view.logo && <img src={view.logo} alt="Logotipo de la empresa"/>}<div><h2>{view.title || (reports.length===1?reports[0].name:'Reportes consolidados')}</h2>{view.company && <p>{view.company}</p>}</div></div>
-        <button onClick={save}>Guardar como plantilla</button></div>
-        <div className="form-grid">
-          <Field label="Visualización"><select value={view.mode} onChange={event=>set({mode:event.target.value as View['mode']})}><option value="table">Tabla</option><option value="employee">Por empleado</option><option value="department">Por departamento</option><option value="matrix">Concentrado</option></select></Field>
-          <Field label="Buscar"><input type="search" value={search} placeholder="Buscar en el reporte" onChange={event=>setSearch(event.target.value)}/></Field>
-          <Field label="Plantilla"><select value={template} onChange={event=>{setTemplate(event.target.value);if(event.target.value) apply(event.target.value)}}>
-            <option value="">Seleccionar plantilla</option>{templates.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
+      <section className="surface stack editor-heading">
+        <div className="split"><div className="report-title">{view.logo && <img src={view.logo} alt="Logotipo de la empresa"/>}<div><h2>{view.title || (reports.length===1?reports[0].name:'Reportes consolidados')}</h2><p>{view.company || (reports.length===1 ? reports[0].sheet : reports.length+' reportes')} · {data.rows.length.toLocaleString('es-MX')} registros</p></div></div>
         </div>
-        <div className="split"><p role="status">{filtered.length.toLocaleString('es-MX')} visibles de {data.rows.length.toLocaleString('es-MX')} registros · {selectedCount} seleccionados</p>
-        <button className="quiet" onClick={()=>{if(confirm('¿Restablecer la vista actual?')) {update({...defaultView});setSort([]);setTemplate('');setSearch('');setSelected({});setExclusions({})}}}>Restablecer vista</button></div>
+        <div className="editor-toolbar">
+          <Field label="Buscar"><input type="search" value={search} placeholder="Buscar en el reporte" onChange={event=>setSearch(event.target.value)}/></Field>
+          <div className="actions">
+            <button aria-expanded={tools==='columns'} onClick={()=>setTools(tools==='columns'?null:'columns')}>Columnas ({visible.length}/{styles.length})</button>
+            <button aria-expanded={tools==='filters'} onClick={()=>setTools(tools==='filters'?null:'filters')}>
+              Filtrar{view.filters.length ? ' ('+view.filters.length+')' : ''}
+            </button>
+            <button className="primary" aria-expanded={tools==='export'} onClick={()=>setTools(tools==='export'?null:'export')}>Exportar</button>
+          </div>
+        </div>
+        {tools==='filters' && <div className="control-group"><Filters filters={view.filters} columns={styles} set={filters=>set({filters})}/></div>}
+        {tools==='export' && <div className="control-group"><ExportOptions {...{view,set,filename,setFilename,exportFile,exporting}}/></div>}
+        <p role="status">{filtered.length.toLocaleString('es-MX')} visibles de {data.rows.length.toLocaleString('es-MX')} registros{selectedCount ? ' · '+selectedCount+' seleccionados' : ''}</p>
       </section>
-      <Panel title="Resumen de registros filtrados">
+      {attendance && <section className="attendance-summary" aria-label="Resumen de fichajes filtrados">
+        <div><span>Colaboradores</span><strong>{employees}</strong><small>Con identificador o nombre</small></div>
+        {statusCounts.map(item=><div key={item.label}><span>{item.label==='Completo'?'Fichajes completos':item.label==='Incompleto'?'Fichajes incompletos':'Sin fichaje'}</span><strong>{item.count}</strong><small>Registros</small></div>)}
+      </section>}
+      {attendance && classifiedCount>0 && <section className="attendance-visuals">
+        {dailyCounts.length>0 && <div className="surface attendance-chart"><h3>Fichajes por fecha</h3>
+          <div className="attendance-chart-body"><ResponsiveContainer width="100%" height="100%"><BarChart data={dailyCounts} margin={{top:8,right:12,left:-12,bottom:0}}>
+            <CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey="date" tickFormatter={value=>display(value,'date',view)}/><YAxis allowDecimals={false}/><Tooltip/><Legend/>
+            <Bar dataKey="Completo" fill="#4c9d80"/><Bar dataKey="Incompleto" fill="#d49b38"/><Bar dataKey="Sin fichaje" fill="#929dab"/>
+          </BarChart></ResponsiveContainer></div>
+        </div>}
+        <div className="surface attendance-distribution"><h3>Distribución de fichajes</h3>
+          {statusCounts.map((item,index)=><div className="distribution-row" key={item.label}><span>{item.label}</span><progress max={classifiedCount} value={item.count} className={'progress-'+index}/><strong>{item.count}</strong></div>)}
+        </div>
+      </section>}
+      {configure && <Panel title="Resumen de registros filtrados">
         <div className="form-grid">
           <Field label="Agregación"><select value={summaryOperation} onChange={e=>setSummaryOperation(e.target.value)}>
             {Object.entries(aggregates).map(([id,label])=><option value={id} key={id}>{label}</option>)}
@@ -132,7 +178,7 @@ export function Editor({reports,view,update,templates,apply,configure,notify,sav
           {summaryOperation!=='count' && <Field label="Campo"><ColumnSelect columns={styles.filter(column=>summaryOperation==='unique' || ['number','time','duration'].includes(column.kind))} value={summaryMetric} set={setSummaryMetric} empty="Seleccionar campo"/></Field>}
         </div>
         <p role="status">Resultado · {summaryValue===null ? 'Sin datos' : display(summaryValue,summaryOperation==='count' || summaryOperation==='unique' ? 'text' : summaryColumn?.kind ?? 'number',view)}</p>
-      </Panel>
+      </Panel>}
       {!!duplicateGroups.length && <Panel title={'Coincidencias por empleado y fecha · '+duplicateGroups.length}>
         <p>Marca las versiones que quieres incluir en el editor y sus exportaciones.</p>
         {duplicateGroups.map(([key,rows])=><details key={key} className="group">
@@ -159,7 +205,7 @@ export function Editor({reports,view,update,templates,apply,configure,notify,sav
               {cells.length>1 ? <details><summary className="warning">Revisar {cells.length} registros</summary>{cells.map(row=><div key={row.id}>{rowCheckbox(row)} {row.source} · {row.line} · {matrixValue([row])}</div>)}</details> :
                 <>{cells.length===1 && rowCheckbox(cells[0])} {matrixValue(cells)}</>}
             </td>)}</tr>)}</tbody></table></div>}
-      </section> : !visible.length ? <Empty title="Activa alguna columna en el panel de personalización"/> :
+      </section> : !visible.length ? <Empty title="Selecciona alguna columna para mostrar el reporte"/> :
       !filtered.length ? <Empty title="Sin registros para los filtros actuales"/> :
       view.mode!=='table' ? <div className="stack">{[...groups(sorted,groupBy)].map(([name,rows])=><details className="surface group" key={name}>
         <summary>{name}{view.mode==='employee' && groupName(rows) ? ' · '+groupName(rows) : ''} · {rows.length} registros
@@ -168,20 +214,44 @@ export function Editor({reports,view,update,templates,apply,configure,notify,sav
           <thead><tr><th className="select-cell">✓</th>{visible.map(column=><th key={column.id} className={column.pinned?'pinned':''} style={position(column)}>{column.label}</th>)}</tr></thead>
           <tbody>{rows.map(row=><tr key={row.id}><td className="select-cell">{rowCheckbox(row)}</td>{rowCells(row)}</tr>)}</tbody></table></div>
       </details>)}</div> :
-      <section className="surface flush">
-        <div className="table-scroll"><table className={tableClass} style={tableStyle}>
+      <section className="report-section">
+        <h3>Registros de asistencia <span>({filtered.length.toLocaleString('es-MX')} filtrados de {data.rows.length.toLocaleString('es-MX')})</span></h3>
+        <div className="surface flush report-table-container">
+        <div className="table-scroll" role="region" aria-label="Tabla de registros de asistencia" tabIndex={0}><table className={tableClass} style={tableStyle}>
           <thead>{table.getHeaderGroups().map(group=><tr key={group.id}><th className="select-cell"><input type="checkbox" aria-label="Seleccionar página" checked={table.getRowModel().rows.every(row=>selected[row.id])} onChange={event=>{const checked=event.target.checked;setSelected(old=>({...old,...Object.fromEntries(table.getRowModel().rows.map(row=>[row.id,checked]))}))}}/></th>
             {group.headers.map(header=>{const column=visible.find(item=>item.id===header.id)!;return <th key={header.id} className={column.pinned?'pinned':''} style={position(column)} aria-sort={header.column.getIsSorted()==='asc'?'ascending':header.column.getIsSorted()==='desc'?'descending':'none'}>
-              <button className="sort" onClick={header.column.getToggleSortingHandler()}>{flexRender(header.column.columnDef.header,header.getContext())} {header.column.getIsSorted()==='asc'?'↑':header.column.getIsSorted()==='desc'?'↓':''}</button></th>})}</tr>)}</thead>
+              <button className="sort" onClick={header.column.getToggleSortingHandler()}>{flexRender(header.column.columnDef.header,header.getContext())}<span className="sort-indicator" aria-hidden="true">{header.column.getIsSorted()==='asc'?'↑':header.column.getIsSorted()==='desc'?'↓':'↕'}</span></button></th>})}</tr>)}</thead>
           <tbody>{table.getRowModel().rows.map(row=><tr key={row.id}><td className="select-cell">{rowCheckbox(row.original)}</td>{rowCells(row.original)}</tr>)}</tbody></table></div>
-        <div className="pagination"><button disabled={!table.getCanPreviousPage()} onClick={()=>table.previousPage()}>Anterior</button>
-          <span>Página {table.getState().pagination.pageIndex+1} de {table.getPageCount()}</span><button disabled={!table.getCanNextPage()} onClick={()=>table.nextPage()}>Siguiente</button>
-          <label>Filas <select value={table.getState().pagination.pageSize} onChange={e=>table.setPageSize(+e.target.value)}>{[10,25,50,100].map(size=><option key={size}>{size}</option>)}</select></label></div>
+        <div className="pagination">
+          <span className="pagination-count">Mostrando {table.getState().pagination.pageIndex*table.getState().pagination.pageSize+1}–{Math.min((table.getState().pagination.pageIndex+1)*table.getState().pagination.pageSize,filtered.length)} de {filtered.length} registros</span>
+          <div className="pagination-controls">
+            <button aria-label="Primera página" disabled={!table.getCanPreviousPage()} onClick={()=>table.firstPage()}>«</button>
+            <button aria-label="Página anterior" disabled={!table.getCanPreviousPage()} onClick={()=>table.previousPage()}>‹</button>
+            <span className="page-current">Página {table.getState().pagination.pageIndex+1} de {table.getPageCount()}</span>
+            <button aria-label="Página siguiente" disabled={!table.getCanNextPage()} onClick={()=>table.nextPage()}>›</button>
+            <button aria-label="Última página" disabled={!table.getCanNextPage()} onClick={()=>table.lastPage()}>»</button>
+            <label>Filas <select value={table.getState().pagination.pageSize} onChange={e=>table.setPageSize(+e.target.value)}>{[10,25,50,100].map(size=><option key={size}>{size}</option>)}</select></label>
+          </div>
+        </div></div>
       </section>}
     </section>
-    {configure && <aside className="inspector" aria-label="Personalización del reporte">
+    {tools==='columns' && <aside className="inspector column-inspector" aria-label="Configurar columnas">
+      <div className="split"><h2>Configurar reporte</h2><button className="quiet" aria-label="Cerrar columnas" onClick={()=>setTools(null)}>×</button></div>
+      <h3>Columnas del reporte</h3>
+      {view.mode==='matrix' && <p>En el concentrado, las columnas representan las fechas del periodo.</p>}
+      <div className="column-picker-list">
+        {styles.map((column,index)=><div className="column-picker-row" key={column.id}>
+          <label className="check"><input type="checkbox" checked={column.visible} onChange={event=>updateColumns(styles.map(item=>item.id===column.id ? {...item,visible:event.target.checked} : item))}/>{column.label}</label>
+          <div className="actions">
+            <button aria-label={'Mover '+column.label+' hacia arriba'} disabled={!styles[index-1] || styles[index-1].pinned!==column.pinned} onClick={()=>moveColumn(index,-1)}>↑</button>
+            <button aria-label={'Mover '+column.label+' hacia abajo'} disabled={!styles[index+1] || styles[index+1].pinned!==column.pinned} onClick={()=>moveColumn(index,1)}>↓</button>
+          </div>
+        </div>)}
+      </div>
+    </aside>}
+    {configure && tools!=='columns' && <aside className="inspector" aria-label="Personalización del reporte">
       <h2>Personalizar reporte</h2>
-      <EditorOptions {...{view,set,columns:styles,available:data.columns,sample:filtered[0],filename,setFilename,exportFile,exporting}}/>
+      <EditorOptions {...{view,set,columns:styles,available:data.columns,sample:filtered[0]}}/>
     </aside>}
   </div>
 }
