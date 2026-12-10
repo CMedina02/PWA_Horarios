@@ -113,12 +113,17 @@ function App() {
             </button>)}
           </div>)}
         </div>
-        {reports.length>0 && <button className="sidebar-report" onClick={()=>go('editor')}>
-          <span>Reporte activo</span>
-          <strong>{reports.length===1 ? reports[0].name : reports.length+' reportes seleccionados'}</strong>
-          <small>{reports.reduce((total,report)=>total+report.rows.length,0).toLocaleString('es-MX')} registros</small>
-        </button>}
-        <div className="sidebar-foot"><span aria-hidden="true"></span> Almacenamiento local</div>
+        <div className="sidebar-bottom">
+          {reports.length>0 && <button className="sidebar-report" onClick={()=>go('editor')}>
+            <Icon path="M6 3h8l4 4v14H6z M14 3v4h4"/>
+            <span className="sidebar-report-content">
+              <strong>{reports.length===1 ? 'Archivo activo' : 'Archivos activos'}</strong>
+              <span>{reports.length===1 ? reports[0].name : reports.length+' reportes seleccionados'}</span>
+              <small>{reports.reduce((total,report)=>total+report.rows.length,0).toLocaleString('es-MX')} registros</small>
+            </span>
+          </button>}
+          <div className="sidebar-foot"><span aria-hidden="true"></span> Almacenamiento local</div>
+        </div>
       </div>
     </nav>
     {nav && <button className="nav-scrim" aria-label="Cerrar menú" onClick={()=>setNav(false)}/>}
