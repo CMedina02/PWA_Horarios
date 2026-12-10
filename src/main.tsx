@@ -89,7 +89,10 @@ function App() {
   const controls=page==='editor'||page==='charts'
   return <div className={'app'+(nav?' nav-open':'')}>
     <a className="skip" href="#main">Saltar al contenido</a>
-    <nav className="sidebar" aria-label="Navegación principal">
+    <nav id="main-navigation" className="sidebar" aria-label="Navegación principal">
+      <button className="sidebar-toggle icon-button" aria-label={nav?'Contraer menú':'Expandir menú'} aria-controls="main-navigation" aria-expanded={nav} onClick={()=>setNav(!nav)}>
+        <Icon path={nav?'M15 5l-7 7 7 7':'M9 5l7 7-7 7'}/>
+      </button>
       <div className="brand" role="group" aria-label="Estroktor Studio, diseñador de reportes">
         <span className="brand-emblem"><img src="/icons/estroktor-logo.png" alt="" width="1902" height="827"/></span>
         <div><strong>Estroktor Studio</strong><small>Diseñador de reportes</small></div>
@@ -101,7 +104,7 @@ function App() {
     {nav && <button className="nav-scrim" aria-label="Cerrar menú" onClick={()=>setNav(false)}/>}
     <div className="shell">
       <header className="topbar"><div className="topbar-left">
-        <button className="icon-button" aria-label={nav?'Contraer menú':'Expandir menú'} aria-expanded={nav} onClick={()=>setNav(!nav)}><Icon path="M4 6h16 M4 12h16 M4 18h16"/></button>
+        <button className="icon-button mobile-nav-toggle" aria-label="Abrir menú" aria-controls="main-navigation" aria-expanded={nav} onClick={()=>setNav(true)}><Icon path="M4 6h16 M4 12h16 M4 18h16"/></button>
         <h1>{pages[page]}</h1>
       </div>{page==='editor' && !!reports.length && <button aria-expanded={configure} onClick={()=>setConfigure(!configure)}>{configure?'Cerrar personalización':'Personalizar reporte'}</button>}</header>
       <main id="main" tabIndex={-1}>
