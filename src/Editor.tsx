@@ -1,6 +1,5 @@
 import { useMemo, useState, type CSSProperties } from 'react'
 import { flexRender, getCoreRowModel, getPaginationRowModel, getSortedRowModel, useReactTable, type ColumnDef, type SortingState } from '@tanstack/react-table'
-import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { aggregate, blank, comparable, dataset, display, employee, filterRows, groups, iso, matches, period } from './data'
 import { compatible, conflicts } from './importer'
 import { aggregates, columnStyle, hik, type Column, type ColumnStyle, type RecordRow, type Report, type View } from './model'
@@ -122,16 +121,6 @@ export function Editor({reports,view,update,configure,notify}:Props) {
   const tableStyle = {'--table-accent':view.accent,'--cell-align':view.align,fontFamily:view.font,fontSize:view.size} as CSSProperties
   const currentMatrix = view.mode==='matrix' ? matrix(sorted) : []
   const tableClass = 'report-table' + (view.stripes?' striped':'') + (view.borders?' bordered':'')
-  const attendance = data.isHik && data.columns.some(column=>column.id===hik.status)
-  const statusCounts = ['Completo','Incompleto','Sin fichaje'].map(label=>({label,count:filtered.filter(row=>row.values[hik.status]===label).length}))
-  const classifiedCount = statusCounts.reduce((total,item)=>total+item.count,0)
-  const employees = new Set(filtered.filter(row=>!blank(row.values[hik.employee]) || !blank(row.values[hik.name])).map(employee)).size
-  const dailyCounts = dateColumn ? [...groups(filtered.filter(row=>!!iso(row.values[dateColumn])),row=>iso(row.values[dateColumn]))]
-    .sort(([a],[b])=>a.localeCompare(b)).map(([date,rows])=>({
-      date, Completo:rows.filter(row=>row.values[hik.status]==='Completo').length,
-      Incompleto:rows.filter(row=>row.values[hik.status]==='Incompleto').length,
-      'Sin fichaje':rows.filter(row=>row.values[hik.status]==='Sin fichaje').length,
-    })) : []
   return <div className={'workspace'+(configure || tools==='columns'?' has-inspector':'')}>
     <section className="stack editor-main">
       {!compatible(reports) && <p className="alert">Los reportes tienen columnas incompatibles. Se muestra la unión de campos y las celdas faltantes quedan vacías.</p>}
@@ -159,21 +148,6 @@ export function Editor({reports,view,update,configure,notify}:Props) {
         {tools==='export' && <div className="control-group"><ExportOptions initialView={{...view,title:view.title || (reports.length===1?reports[0].name:'Reportes consolidados'),accent:'#f2f5f8'}} {...{filename,setFilename,exportFile,exporting}}/></div>}
         {selectedCount>0 && <p role="status">{selectedCount} registros seleccionados</p>}
       </section>
-      {attendance && <section className="attendance-summary" aria-label="Resumen de fichajes filtrados">
-        <div><span>Colaboradores</span><strong>{employees}</strong><small>Con identificador o nombre</small></div>
-        {statusCounts.map(item=><div key={item.label}><span>{item.label==='Completo'?'Fichajes completos':item.label==='Incompleto'?'Fichajes incompletos':'Sin fichaje'}</span><strong>{item.count}</strong><small>Registros</small></div>)}
-      </section>}
-      {attendance && classifiedCount>0 && <section className="attendance-visuals">
-        {dailyCounts.length>0 && <div className="surface attendance-chart"><h3>Fichajes por fecha</h3>
-          <div className="attendance-chart-body"><ResponsiveContainer width="100%" height="100%"><BarChart data={dailyCounts} margin={{top:8,right:12,left:-12,bottom:0}}>
-            <CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey="date" tickFormatter={value=>display(value,'date',view)}/><YAxis allowDecimals={false}/><Tooltip/><Legend/>
-            <Bar dataKey="Completo" fill="#4c9d80"/><Bar dataKey="Incompleto" fill="#d49b38"/><Bar dataKey="Sin fichaje" fill="#929dab"/>
-          </BarChart></ResponsiveContainer></div>
-        </div>}
-        <div className="surface attendance-distribution"><h3>Distribución de fichajes</h3>
-          {statusCounts.map((item,index)=><div className="distribution-row" key={item.label}><span>{item.label}</span><progress max={classifiedCount} value={item.count} className={'progress-'+index}/><strong>{item.count}</strong></div>)}
-        </div>
-      </section>}
       {configure && <Panel title="Resumen de registros filtrados">
         <div className="form-grid">
           <Field label="Agregación"><select value={summaryOperation} onChange={e=>setSummaryOperation(e.target.value)}>
