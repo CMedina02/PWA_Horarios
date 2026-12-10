@@ -91,7 +91,7 @@ function App() {
     <a className="skip" href="#main">Saltar al contenido</a>
     <nav id="main-navigation" className="sidebar" aria-label="Navegación principal">
       <button className="sidebar-toggle icon-button" aria-label={nav?'Contraer menú':'Expandir menú'} aria-controls="main-navigation" aria-expanded={nav} onClick={()=>setNav(!nav)}>
-        <Icon path={nav?'M15 5l-7 7 7 7':'M9 5l7 7-7 7'}/>
+        <Icon path={nav?'M15 5l-7 7 7 7':'M7 5l7 7-7 7 M12 5l7 7-7 7'}/>
       </button>
       <div className="sidebar-content">
         <div className="brand" role="group" aria-label="Estroktor Studio, diseñador de reportes">
@@ -99,7 +99,7 @@ function App() {
           <div><strong className="brand-name">ESTROKTOR <span>STUDIO</span></strong><small>Diseñador de reportes</small></div>
         </div>
         <div className="nav-items">
-          <button className="sidebar-import" onClick={()=>go('home')} aria-label="Ir a importar archivos">
+          <button className="sidebar-import" onClick={()=>go('home')} aria-label="Ir a importar archivos" title={!nav?'Importar Excel / CSV':undefined}>
             <Icon path="M5 3h9l5 5v13H5z M14 3v5h5 M9 12l5 5 M14 12l-5 5"/><span>Importar Excel / CSV</span>
           </button>
           {([
@@ -108,13 +108,15 @@ function App() {
             {label:'Herramientas',items:['settings']},
           ] as {label:string;items:Page[]}[]).map(group=><div className="nav-group" key={group.label}>
             <p className="nav-group-label">{group.label}</p>
-            {group.items.map(item=><button key={item} aria-current={page===item?'page':undefined} onClick={()=>go(item)}>
+            {group.items.map(item=><button key={item} aria-current={page===item?'page':undefined} title={!nav?pages[item]:undefined} onClick={()=>go(item)}>
               <Icon path={navPaths[item]}/><span>{pages[item]}</span>
             </button>)}
           </div>)}
         </div>
         <div className="sidebar-bottom">
-          {reports.length>0 && <button className="sidebar-report" onClick={()=>go('editor')}>
+          {reports.length>0 && <button className="sidebar-report" onClick={()=>go('editor')}
+            aria-label={reports.length===1 ? 'Abrir archivo activo: '+reports[0].name : 'Abrir '+reports.length+' reportes activos'}
+            title={!nav ? (reports.length===1 ? reports[0].name : reports.length+' reportes activos') : undefined}>
             <Icon path="M6 3h8l4 4v14H6z M14 3v4h4"/>
             <span className="sidebar-report-content">
               <strong>{reports.length===1 ? 'Archivo activo' : 'Archivos activos'}</strong>
