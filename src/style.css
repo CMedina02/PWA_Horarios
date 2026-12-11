@@ -370,3 +370,7 @@ button.primary:enabled:hover,.drop .button:hover { background:#ad401e; }
   .settings-grid { min-height:0; padding:12px; }
   .settings-section-help .settings-help-panel { min-height:0; }
 }
+.gmail-import { margin-top:4px; border-radius:12px; }
+.gmail-import > summary { cursor:pointer; font-weight:700; color:#172b45; }
+.gmail-content { padding-top:18px; }
+.gmail-content .alert p { margin:4px 0; overflow-wrap:anywhere; }

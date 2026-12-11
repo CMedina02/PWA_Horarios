@@ -52,3 +52,14 @@ npm run build
 - `vite.config.ts` define la compilación, el manifiesto y el service worker. `tests/` contiene pruebas con datos sintéticos.
 
 Tecnologías: React, TypeScript, Vite, Tailwind CSS, ExcelJS, Papa Parse, TanStack Table, IndexedDB, Recharts, vite-plugin-pwa, Vitest y ESLint.
+
+## Prueba de recepción desde Gmail
+
+La opción **Importar desde Gmail** está disponible en la pantalla de importación. Requiere una conexión a Internet, un ID de cliente OAuth de aplicación web de Google y un remitente autorizado. Configura en Google Cloud la API de Gmail, la pantalla de consentimiento y como origen autorizado la dirección exacta desde la que se abre Estroktor Studio. Para una aplicación en pruebas, agrega la cuenta de recepción como usuario de prueba. Consulta [la guía oficial de Gmail](https://developers.google.com/workspace/gmail/api/quickstart/js) para los pasos actuales.
+
+1. Envía un CSV de asistencia de prueba a la cuenta de recepción desde un correo que controles.
+2. Introduce el ID de cliente y el correo remitente en **Importar desde Gmail**, conecta la cuenta de recepción y autoriza acceso de solo lectura.
+3. La aplicación revisa al conectar y cada cinco minutos mientras esta pantalla permanezca abierta. También puedes usar **Revisar ahora**. El permiso temporal permanece en memoria y puede caducar; vuelve a conectar si es necesario.
+4. Los CSV con encabezados de asistencia reconocibles pasan por el mismo lector, validación, cálculo de hash y almacenamiento local que la importación manual. Los archivos repetidos se omiten; los que necesitan revisión se muestran como errores y pueden importarse manualmente. Se revisan hasta 500 mensajes por consulta y se informa si quedan más.
+
+La revisión no se ejecuta con esta pantalla o el navegador cerrados, ni es todavía un servicio en segundo plano. Está pendiente comprobar el formato, remitente y filtros con un correo real de Hik-Connect. El filtro de remitente no garantiza la autenticidad del correo. Gmail concede permiso de lectura de la cuenta completa; no se modifican ni eliminan mensajes. No incluyas credenciales, tokens ni archivos de asistencia reales en el repositorio. El ID se introduce en la interfaz y no se guarda en el proyecto.
