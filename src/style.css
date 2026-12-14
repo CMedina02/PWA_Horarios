@@ -374,3 +374,9 @@ button.primary:enabled:hover,.drop .button:hover { background:#ad401e; }
 .gmail-import > summary { cursor:pointer; font-weight:700; color:#172b45; }
 .gmail-content { padding-top:18px; }
 .gmail-content .alert p { margin:4px 0; overflow-wrap:anywhere; }
+.receiver-status { display:flex; justify-content:space-between; gap:16px; align-items:flex-start; border-radius:12px; }
+.receiver-status h2 { margin:0 0 5px; font-size:1rem; }
+.receiver-status p { margin:0; color:#5d6e82; line-height:1.5; }
+.receiver-status small { display:block; color:#708095; margin-top:6px; }
+.receiver-indicator { flex:none; width:10px; height:10px; border-radius:50%; background:#dc9a4c; margin-top:5px; }
+.receiver-indicator.receiver-ok { background:#46a87e; }

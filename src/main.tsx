@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import { Home } from './Home'
 import { ImportPage } from './ImportPage'
+import { useReceiver } from './Receiver'
 import { Editor } from './Editor'
 import { Charts } from './Charts'
 import { SettingsPage } from './Manage'
@@ -41,7 +42,8 @@ function App() {
   const [dismissedUpdate,setDismissedUpdate]=useState(false)
   const {offlineReady:[offline],needRefresh:[needRefresh],updateServiceWorker}=useRegisterSW()
   const reports=useMemo(()=>state.reports.filter(report=>ids.includes(report.id)),[state.reports,ids])
-  async function refresh() {setState(await loadState())}
+  const refresh=useCallback(async()=>{setState(await loadState())},[])
+  const receiver=useReceiver(refresh)
   useEffect(()=>{
     async function initialize() {
       setLoading(true);setProblem('')
@@ -127,7 +129,7 @@ function App() {
             }
           }}/>{report.name} · {report.sheet}</label>) : <button onClick={()=>go('import')}>Ir a importar</button>}</div></details>}
         {page==='home' && <Home {...{reports:state.reports,open,refresh,notify}} importFiles={()=>go('import')}/>}
-        {page==='import' && <ImportPage {...{reports:state.reports,open,refresh,notify}} done={()=>go('home')}/>}
+        {page==='import' && <ImportPage {...{reports:state.reports,open,refresh,notify,receiver}} done={()=>go('home')}/>}
         {page==='editor' && <Editor {...{reports,view,update:setView,configure,notify}} exportDefaults={state.settings}/>}
         {page==='charts' && <Charts {...{reports,view,configs:state.charts,refresh,notify}}/>}
         {page==='settings' && <SettingsPage key={settingsKey} {...{state,refresh,notify,reset,offline:offline || !!navigator.serviceWorker?.controller}}

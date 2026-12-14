@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { GmailImport } from './GmailImport'
+import { ReceiverStatus } from './Receiver'
 import { blank, iso, key, numeric } from './data'
 import { addReports } from './storage'
 import { conflicts, detectHeader, isHik, prepareReport, readFile, type Draft } from './importer'
@@ -7,8 +7,8 @@ import type { Report } from './model'
 import { errorMessage, Field, FileButton } from './ui'
 
 type Pending = {file: File; draft: Draft; encoding: string; sheets: {use:boolean; header:number}[]}
-export function ImportPage({reports, open, refresh, notify, done}: {
-  reports:Report[];open:(ids:string[])=>void;refresh:()=>Promise<void>;notify:(message:string,error?:boolean)=>void;done:()=>void
+export function ImportPage({reports, open, refresh, notify, done, receiver}: {
+  reports:Report[];open:(ids:string[])=>void;refresh:()=>Promise<void>;notify:(message:string,error?:boolean)=>void;done:()=>void;receiver:Parameters<typeof ReceiverStatus>[0]['status']
 }) {
   const [pending,setPending] = useState<Pending[]>([])
   const [focus,setFocus] = useState(0)
@@ -98,7 +98,7 @@ export function ImportPage({reports, open, refresh, notify, done}: {
       {!busy && <FileButton accept=".csv,.xlsx" multiple onFiles={files=>void queue(files)}>Seleccionar archivos</FileButton>}
       <small>{busy ? 'Procesando archivos…' : 'CSV y XLSX · Hasta 25 MB por archivo'}</small>
     </section>
-    <GmailImport {...{refresh,notify}}/>
+    <ReceiverStatus status={receiver}/>
     {errors.map(message=><p key={message} className="alert error" role="alert">{message}</p>)}
     {!!pending.length && active && preview && <section className="surface stack">
       <div className="split"><div><h2>Revisar importación</h2>{abbreviated && <p>{active.file.name} · {prepared.items[0].rows.length} registros</p>}</div>
