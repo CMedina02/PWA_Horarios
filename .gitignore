@@ -19,3 +19,8 @@ backups/
 exports/
 *.tmp
 coverage/
+# Archivos locales de autorización y datos de recepción
+client_secret*.json
+credentials*.json
+token*.json
+receiver-local/
