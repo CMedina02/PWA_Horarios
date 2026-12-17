@@ -1,6 +1,6 @@
 import { createServer } from 'node:http'
 import { randomBytes, createHash, timingSafeEqual } from 'node:crypto'
-import { readFile, writeFile, mkdir, rename, unlink } from 'node:fs/promises'
+import { readFile, writeFile, mkdir, rename, unlink, appendFile, readdir } from 'node:fs/promises'
 import { spawn } from 'node:child_process'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -76,7 +76,7 @@ async function request(token,path) {
   if(!response.ok)throw new Error('Gmail respondió con el código '+response.status+'.')
   return response.json()
 }
-function parts(part) {return part?[...(/\.csv$/i.test(part.filename??'')&&part.body?[part]:[]),...(part.parts??[]).flatMap(parts)]:[]}
+function parts(part) {return part?[...(/\.(csv|xlsx)$/i.test(part.filename??'')&&part.body?[part]:[]),...(part.parts??[]).flatMap(parts)]:[]}
 async function readState() {try {return JSON.parse(await readFile(statePath,'utf8'))}catch(error){if(error.code==='ENOENT')return {seen:[],lastCheck:null};throw error}}
 async function poll(config) {
   const state=await readState();const seen=new Set(state.seen);let added=0
@@ -85,7 +85,7 @@ async function poll(config) {
   if(profile.emailAddress?.toLowerCase()!==config.account) throw new Error('La cuenta autorizada no coincide con la configurada.')
   let pageToken;let pages=0
   do {
-    const params=new URLSearchParams({q:'from:'+config.sender+' has:attachment filename:csv',maxResults:'100'})
+    const params=new URLSearchParams({q:'from:'+config.sender+' has:attachment {filename:csv filename:xlsx}',maxResults:'100'})
     if(pageToken)params.set('pageToken',pageToken)
     const page=await request(access,'/messages?'+params);pageToken=page.nextPageToken;pages++
     for(const item of page.messages??[]) {
@@ -98,7 +98,8 @@ async function poll(config) {
         if(!data || data.length>Math.ceil(maxSize*4/3)+4)throw new Error('Un adjunto es inválido o supera 25 MB.')
         const bytes=Buffer.from(data,'base64url');if(!bytes.length || bytes.length>maxSize)throw new Error('Un adjunto es inválido o supera 25 MB.')
         const id=createHash('sha256').update(item.id+'\0'+index).digest('hex')
-        await atomic(join(queue,id+'.csv'),bytes)
+        const extension=part.filename.toLowerCase().endsWith('.xlsx')?'.xlsx':'.csv'
+        await atomic(join(queue,id+extension),bytes)
         await atomic(join(queue,id+'.json'),JSON.stringify({id,name:part.filename}))
         added++
       }
@@ -108,12 +109,26 @@ async function poll(config) {
   state.lastCheck=new Date().toISOString();state.error=pageToken?'Hay más mensajes de los que se pueden revisar en una sola consulta.':null
   await atomic(statePath,JSON.stringify(state));return added
 }
+async function loadConfig() {
+  let protectedConfig
+  try {protectedConfig=await readFile(configPath)}catch(error){throw new Error('No se pudo leer la configuración local ('+(error.code ?? 'error')+').')}
+  try {return JSON.parse((await protect(protectedConfig,true)).toString('utf8'))}catch {throw new Error('No se pudo desbloquear la configuración del usuario de Windows.')}
+}
+async function configureSender() {
+  const config=await loadConfig()
+  const prompt=createInterface({input:stdin,output:stdout})
+  try {
+    const sender=(await prompt.question('Correo del remitente autorizado: ')).trim().toLowerCase()
+    if(!email.test(sender))throw new Error('Escribe una dirección de correo válida.')
+    config.sender=sender
+    await atomic(configPath,await protect(JSON.stringify(config)))
+    console.log('Remitente actualizado de forma protegida.')
+  } finally {prompt.close()}
+}
 async function serve() {
-  let config
-  try {config=JSON.parse((await protect(await readFile(configPath),true)).toString('utf8'))}catch {throw new Error('Sistemas debe configurar primero el servicio con --setup.')}
+  const config=await loadConfig()
   let running=false;let status={lastCheck:null,error:null}
   async function tick() {if(running)return;running=true;try{await poll(config);const state=await readState();status={lastCheck:state.lastCheck,error:state.error}}catch(error){status={...status,error:error.message}}finally{running=false}}
-  const { readdir }=await import('node:fs/promises')
   const server=createServer(async(req,res)=>{
     const allowed=origins.has(req.headers.origin) && ['127.0.0.1:'+port,'localhost:'+port].includes(req.headers.host??'')
     if(!allowed){res.writeHead(403).end();return}
@@ -127,9 +142,9 @@ async function serve() {
         res.writeHead(200,{...headers,'Content-Type':'application/json'}).end(JSON.stringify(list));return
       }
       const match=/^\/queue\/([a-f0-9]{64})$/.exec(req.url??'')
-      if(match && req.method==='GET'){const data=await readFile(join(queue,match[1]+'.csv'));res.writeHead(200,{...headers,'Content-Type':'text/csv'}).end(data);return}
+      if(match && req.method==='GET'){const meta=JSON.parse(await readFile(join(queue,match[1]+'.json'),'utf8'));const extension=/\.xlsx$/i.test(meta.name)?'.xlsx':'.csv';const data=await readFile(join(queue,match[1]+extension));res.writeHead(200,{...headers,'Content-Type':'application/octet-stream'}).end(data);return}
       if(match && req.method==='POST' && req.headers['x-estroktor-request']==='ack'){
-        await unlink(join(queue,match[1]+'.json'));await unlink(join(queue,match[1]+'.csv')).catch(()=>{});res.writeHead(204,headers).end();return
+        const meta=JSON.parse(await readFile(join(queue,match[1]+'.json'),'utf8'));const extension=/\.xlsx$/i.test(meta.name)?'.xlsx':'.csv';await unlink(join(queue,match[1]+'.json'));await unlink(join(queue,match[1]+extension)).catch(()=>{});res.writeHead(204,headers).end();return
       }
       res.writeHead(404,headers).end()
     }catch{res.writeHead(500,headers).end()}
@@ -139,5 +154,5 @@ async function serve() {
 }
 export { poll, parts, protect }
 if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
-  try {if(process.argv.includes('--setup')) await setup();else await serve()}catch(error){console.error(error.message);process.exitCode=1}
+  try {if(process.argv.includes('--setup')) await setup();else if(process.argv.includes('--sender')) await configureSender();else await serve()}catch(error){console.error(error.message);await appendFile(join(directory,'service-error.log'),new Date().toISOString()+' — '+error.message+'\n').catch(()=>{});process.exitCode=1}
 }

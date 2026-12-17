@@ -35,7 +35,7 @@ Abre la dirección que indica Vite, normalmente `http://localhost:4173`. El serv
 - IndexedDB guarda los registros y las configuraciones dentro del perfil del navegador y del origen web. Una dirección distinta usa otro almacenamiento. La caché de la PWA contiene recursos de la aplicación. El acceso a los datos depende del acceso a la computadora y al perfil.
 - Conserva los archivos originales y los respaldos en una ubicación autorizada. Borrar los datos del navegador puede eliminar los reportes. Los respaldos contienen datos personales cuando incluyen reportes.
 - La importación admite archivos de hasta 25 MB y hojas de hasta 100 000 filas y 256 columnas. Los periodos personalizados de la matriz admiten hasta 366 días. El concentrado requiere una fecha y un campo de empleado reconocido.
-- La recepción de archivos es manual. La automatización del correo pertenece a la Fase 2.
+- La importación manual y la recepción automática utilizan el mismo procesamiento y detección de duplicados.
 
 ## Desarrollo
 
@@ -55,9 +55,9 @@ Tecnologías: React, TypeScript, Vite, Tailwind CSS, ExcelJS, Papa Parse, TanSta
 
 ## Recepción automática para sistemas (Windows)
 
-La recepción se ejecuta localmente con la sesión de Windows iniciada, aunque Estroktor Studio esté cerrado. La computadora debe estar encendida y conectada a Internet. Los CSV se guardan en una cola local y se incorporan mediante el importador existente cuando se abre la aplicación desde localhost o 127.0.0.1 en los puertos 5173 o 4173. Los datos del navegador se vinculan a ese origen y perfil; abrir otro navegador u otra dirección crea un almacenamiento diferente. El servicio no envía ni borra correos.
+La recepción se ejecuta localmente con la sesión de Windows iniciada, aunque Estroktor Studio esté cerrado. La computadora debe estar encendida y conectada a Internet. Los archivos CSV y XLSX se guardan en una cola local y se incorporan mediante el importador existente cuando se abre la aplicación desde localhost o 127.0.0.1 en los puertos 5173 o 4173. Los datos del navegador se vinculan a ese origen y perfil; abrir otro navegador u otra dirección crea un almacenamiento diferente. El servicio no envía ni borra correos.
 
-La configuración y cola se guardan fuera del proyecto, en `%LOCALAPPDATA%\EstroktorStudio\receiver`; la configuración con los permisos de Google se cifra con DPAPI del usuario de Windows. Los CSV de la cola se guardan localmente sin cifrado adicional y están sujetos a los permisos del perfil y a la protección del disco. No compartir ni subir esa carpeta, el JSON de Google, tokens o archivos de asistencia. Respaldar datos del navegador por separado. El área de sistemas debe usar una cuenta y un equipo autorizados y mantenerlos protegidos.
+La configuración y cola se guardan fuera del proyecto, en `%LOCALAPPDATA%\EstroktorStudio\receiver`; la configuración con los permisos de Google se cifra con DPAPI del usuario de Windows. Los archivos de la cola se guardan localmente sin cifrado adicional y están sujetos a los permisos del perfil y a la protección del disco. No compartir ni subir esa carpeta, el JSON de Google, tokens o archivos de asistencia. Respaldar datos del navegador por separado. El área de sistemas debe usar una cuenta y un equipo autorizados y mantenerlos protegidos.
 
 ### Instalación para sistemas
 
@@ -67,4 +67,4 @@ La configuración y cola se guardan fuera del proyecto, en `%LOCALAPPDATA%\Estro
 4. Ejecutar `powershell -File .\setup.ps1 -Install` para registrar e iniciar una tarea programada del usuario actual. No requiere una cuenta de facturación ni un servicio en la nube. La tarea inicia al entrar a Windows; no corre con la computadora apagada o la sesión cerrada.
 5. Abrir Estroktor Studio en el origen indicado; la cola se revisa al abrir y luego cada 30 segundos. El correo se consulta aproximadamente cada cinco minutos. La sección Importar muestra un estado simple; los archivos que no pasan la validación quedan pendientes para revisión de sistemas.
 
-Con la app OAuth externa en modo de prueba, Google puede hacer caducar el permiso de actualización a los siete días. Sistemas tendrá que repetir la configuración cuando ocurra. Antes de uso permanente, revisar la verificación de Google y sus requisitos; no se ha activado facturación. La implementación consulta hasta 500 mensajes por pasada y avisa si hay más. Revisar el estado de la tarea programada y la bandeja si se reportan problemas. Para detenerla, sistemas puede deshabilitar la tarea `Estroktor Studio - Recepcion` desde el Programador de tareas de Windows.
+Con la app OAuth externa en modo de prueba, Google puede hacer caducar el permiso de actualización a los siete días. Sistemas tendrá que repetir la configuración cuando ocurra. Antes de uso permanente, revisar la verificación de Google y sus requisitos; no se ha activado facturación. La implementación consulta hasta 500 mensajes por pasada y avisa si hay más. Revisar el estado de la tarea programada y la bandeja si se reportan problemas. Para cambiar únicamente el remitente, sistemas puede ejecutar `node receiver.mjs --sender` con el mismo usuario de Windows. Para detenerla, sistemas puede deshabilitar la tarea `Estroktor Studio - Recepcion` desde el Programador de tareas de Windows.
